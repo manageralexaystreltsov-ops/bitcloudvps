@@ -1,4 +1,7 @@
-(function(){function tr(k,vars){return window.NV&&window.NV.tr?window.NV.tr(k,vars):k;}
+(function(){const PT={en:{"dep_locked_t":"Server paid and built. Activation needs a {money} deposit.","dep_need_lbl":"Activation deposit","dep_in_lbl":"Received","dep_btn":"Deposit {money}","dep_btn_more":"Add {money}","dep_partial_t":"Received {have} of {need}. Activation starts once the deposit reaches {need}.","dep_note":"The deposit is not a surcharge — the server is already paid. The money stays on your account and goes toward renewal: the server is not suspended while funds remain.","dep_note_small":"Withdrawal only when closing the account, from {money}.","dep_queued_t":"Deposit received. Server is queued — access in about {min} min.","dep_24h":"Server is waiting for activation. A {money} deposit and we deploy within 10 minutes. The money stays yours and goes toward renewal.","dep_cancel_btn":"Delete order","dep_cancelled_t":"Order cancelled. The deposit is kept — you can order a server again.","dep_ticket_need":"Support opens after the activation deposit. {money} left →","dep_page_t":"Activation deposit","dep_page_p":"A paid server activates once the deposit reaches {need}. The deposit stays on your balance and goes toward renewal.","dep_page_done":"Deposit complete — servers activate automatically.","close_only":"I am closing the account (deposit payout)","withdraw_close_p":"Payout only when closing the account, from {money}. The activation deposit stays on the balance until then.","dep_status_paid":"Paid","dep_status_need":"Deposit needed","dep_status_partial":"Deposit partial","dep_status_queue":"Queued"},
+ru:{"dep_locked_t":"Сервер оплачен и собран. Для активации нужен депозит {money}.","dep_need_lbl":"Депозит активации","dep_in_lbl":"Внесено","dep_btn":"Внести депозит {money}","dep_btn_more":"Внести ещё {money}","dep_partial_t":"Внесено {have} из {need}. Активация произойдёт, как только депозит достигнет {need}.","dep_note":"Депозит — не доплата за сервер, сервер уже оплачен. Деньги остаются на вашем счету и идут на продление: пока на балансе есть средства, сервер не отключают.","dep_note_small":"Вывести депозит можно при закрытии аккаунта, от {money}.","dep_queued_t":"Депозит внесён. Сервер в очереди — доступ примерно через {min} мин.","dep_24h":"Сервер ждёт активации. Депозит {money} — и выдаём в течение 10 минут. Деньги остаются вашими и идут на продление.","dep_cancel_btn":"Удалить заказ","dep_cancelled_t":"Заказ отменён. Депозит сохранён — сервер можно заказать снова.","dep_ticket_need":"Поддержка открывается после депозита активации. Осталось {money} →","dep_page_t":"Депозит активации","dep_page_p":"Оплаченный сервер активируется, когда депозит достигнет {need}. Депозит остаётся на балансе и идёт на продление.","dep_page_done":"Депозит внесён — серверы активируются автоматически.","close_only":"Закрываю аккаунт (вывод депозита)","withdraw_close_p":"Вывод — только при закрытии аккаунта, от {money}. Депозит активации остаётся на балансе до этого момента.","dep_status_paid":"Оплачен","dep_status_need":"Нужен депозит","dep_status_partial":"Депозит частично","dep_status_queue":"В очереди"},
+uk:{"dep_locked_t":"Сервер оплачено й зібрано. Для активації потрібен депозит {money}.","dep_need_lbl":"Депозит активації","dep_in_lbl":"Внесено","dep_btn":"Внести депозит {money}","dep_btn_more":"Внести ще {money}","dep_partial_t":"Внесено {have} з {need}. Активація почнеться, щойно депозит сягне {need}.","dep_note":"Депозит — не доплата за сервер, сервер уже оплачено. Гроші залишаються на вашому рахунку і йдуть на продовження: поки на балансі є кошти, сервер не вимикають.","dep_note_small":"Вивести депозит можна під час закриття акаунта, від {money}.","dep_queued_t":"Депозит внесено. Сервер у черзі — доступ приблизно за {min} хв.","dep_24h":"Сервер чекає активації. Депозит {money} — і видаємо протягом 10 хвилин. Гроші залишаються вашими і йдуть на продовження.","dep_cancel_btn":"Видалити замовлення","dep_cancelled_t":"Замовлення скасовано. Депозит збережено — сервер можна замовити знову.","dep_ticket_need":"Підтримка відкривається після депозиту активації. Залишилось {money} →","dep_page_t":"Депозит активації","dep_page_p":"Оплачений сервер активується, коли депозит сягне {need}. Депозит залишається на балансі і йде на продовження.","dep_page_done":"Депозит внесено — сервери активуються автоматично.","close_only":"Закриваю акаунт (виплата депозиту)","withdraw_close_p":"Виплата — лише під час закриття акаунта, від {money}. Депозит активації залишається на балансі до того часу.","dep_status_paid":"Оплачено","dep_status_need":"Потрібен депозит","dep_status_partial":"Депозит частково","dep_status_queue":"У черзі"}};
+function tr(k,vars){const lang=(document.documentElement.getAttribute("lang")||"en").slice(0,2);const pack=PT[lang]||PT.en;let s=pack[k];if(s==null&&window.NV&&window.NV.tr)s=window.NV.tr(k,vars);if(s==null)s=k;if(vars)Object.keys(vars).forEach((n)=>{s=s.split("{"+n+"}").join(String(vars[n]));});return s;}
 function home(){return(window.NV&&window.NV.HOME)||"../";}
 function goHome(path){if(window.NV&&window.NV.go)window.NV.go(home()+(path||""));else location.href=home()+(path||"");}
 function esc(s){return String(s||"").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -13,9 +16,9 @@ el.textContent=String(message||"");el.hidden=false;}
 function sectionFromSearch(){return new URLSearchParams(location.search).get("section")||"home";}
 function sectionFromHref(href){try{return new URL(href,location.href).searchParams.get("section")||"home";}catch{return"home";}}
 function sectionUrl(section){return section==="home"?"./":`./?section=${encodeURIComponent(section)}`;}
-function statusLabel(s){if(s==="pending_payment")return tr("act_pending");if(s==="pending")return tr("unpaid");if(s==="processing")return tr("wait_process");if(s==="provisioning")return tr("provisioning");if(s==="active"||s==="paid")return tr("active");if(s==="cancelled"||s==="payment_error"||s==="failed")return tr("cancelled");if(s==="open")return tr("tix_open");return s||"";}
+function statusLabel(s){if(s==="pending_payment")return tr("act_pending");if(s==="pending")return tr("unpaid");if(s==="processing")return tr("wait_process");if(s==="paid_locked")return tr("dep_status_need");if(s==="deposit_partial")return tr("dep_status_partial");if(s==="queued")return tr("dep_status_queue");if(s==="provisioning")return tr("provisioning");if(s==="active"||s==="paid")return tr("active");if(s==="cancelled"||s==="payment_error"||s==="failed")return tr("cancelled");if(s==="open")return tr("tix_open");return s||"";}
 function isPendingInv(i){return i&&(i.status==="pending"||i.status==="processing");}
-function isReceivedInv(i){return!!(i&&i.txid);}
+function isReceivedInv(i){return!!(i&&i.txid&&i.status!=="paid"&&i.status!=="cancelled"&&i.status!=="payment_error"&&i.status!=="failed");}
 function isWaitingInv(i){return isPendingInv(i)||isReceivedInv(i);}
 function waitPayP(kind){if(kind==="fund")return tr("wait_pay_p_fund");if(kind==="support")return tr("wait_pay_p_tix");return tr("wait_pay_p");}
 function waitProcessP(kind){if(kind==="fund")return tr("wait_process_p_fund");if(kind==="support")return tr("wait_process_p_tix");return tr("wait_process_p");}
@@ -114,7 +117,7 @@ const tok=(window.NV&&window.NV.storedAccountToken)?window.NV.storedAccountToken
         ${tok ? `<button class="btn btn-ghost"type="button"id="tokCopy"data-copy="${esc(tok)}">${esc(tr("copy"))}</button>` : ""}
         ${hintQ(hintBody(["tok_row_hint"]))}
       </div>`;}
-function homeHtml(acc,servers,invoices,tickets){const pending=invoices.filter(isPendingInv);const receivedInv=invoices.filter(isReceivedInv);const prov=servers.some((s)=>s.status==="provisioning");const bal=money(acc.balance_usd);const list=servers.slice(0,5).map((s)=>serverLi(s,invoices)).join("")||`<p class="faint">${tr("noservers")}</p>`;const bannerInv=receivedInv[0]||pending[0];const waitBlock=receivedInv.length||prov?waitFromInv(bannerInv,bannerInv?`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(bannerInv.id)}">${esc(tr("open_invoice"))}</a>
+function homeHtml(acc,servers,invoices,tickets){const pending=invoices.filter(isPendingInv);const receivedInv=invoices.filter(isReceivedInv);const prov=servers.some((s)=>s.status==="queued"||s.status==="provisioning");const bal=money(acc.balance_usd);const list=servers.slice(0,5).map((s)=>serverLi(s,invoices)).join("")||`<p class="faint">${tr("noservers")}</p>`;const bannerInv=receivedInv[0]||pending[0];const waitBlock=receivedInv.length||prov?waitFromInv(bannerInv,bannerInv?`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(bannerInv.id)}">${esc(tr("open_invoice"))}</a>
                     <a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`:`<a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`,true):pending.length?waitFromInv(pending[0],`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(pending[0].id)}">${esc(tr("open_invoice"))}</a>
                     <a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`):"";return`<div class="panel-stack">
       ${waitBlock}
@@ -151,7 +154,7 @@ function homeHtml(acc,servers,invoices,tickets){const pending=invoices.filter(is
     </div>`;}
 function invForServer(s,invoices){return(invoices||[]).find((i)=>i.kind!=="instant"&&i.kind!=="fund"&&i.kind!=="support"&&(String(i.order_id)===String(s.id)||String(i.id)===String(s.order_id)));}
 function isLive(s){return s&&s.status==="active";}
-function serverLi(s,invoices){const live=isLive(s);const unpaid=s.status==="pending_payment";const prov=s.status==="provisioning";const payErr=s.status==="cancelled"||s.status==="payment_error"||s.status==="failed";const fl=LOC_FLAG[s.loc]||"is";const inv=invForServer(s,invoices);const acc=window.NV.account()||{};const prices=acc.prices||{};const need=Number(acc.activation_min||20);const paidInv=!!(inv&&inv.status==="paid");let body="";if(live){const powerKind=s.power_state==="off"?"power_on":"power_off";const powerLabel=s.power_state==="off"?tr("mgr_power_on"):tr("mgr_power_off");const ssh=s.ip?`<div class="server-access">
+function serverLi(s,invoices){const live=isLive(s);const unpaid=s.status==="pending_payment";const prov=s.status==="provisioning";const locked=s.status==="paid_locked"||s.status==="deposit_partial";const queued=s.status==="queued";const dead=s.status==="cancelled";const payErr=s.status==="payment_error"||s.status==="failed";const fl=LOC_FLAG[s.loc]||"is";const inv=invForServer(s,invoices);const acc=window.NV.account()||{};const prices=acc.prices||{};const need=Number(acc.activation_min||20);const dep=Number(acc.deposit_usd||0);const depLeft=Math.max(0,Math.round((need-dep)*100)/100);const paidInv=!!(inv&&inv.status==="paid");const old24=s.created&&Date.now()/1000-Number(s.created)>86400;let body="";if(live){const powerKind=s.power_state==="off"?"power_on":"power_off";const powerLabel=s.power_state==="off"?tr("mgr_power_on"):tr("mgr_power_off");const ssh=s.ip?`<div class="server-access">
         <p><span class="faint">${esc(tr("srv_ssh"))}</span> <code class="mono">root@${esc(s.ip)}</code>
           <button type="button" class="btn btn-ghost" data-srv-ssh="${esc("ssh root@" + s.ip)}">${esc(tr("copy"))}</button></p>
         <p><span class="faint">${esc(tr("srv_pass"))}</span> <code class="mono">${esc(s.root_pw || "")}</code>
@@ -173,18 +176,37 @@ function serverLi(s,invoices){const live=isLive(s);const unpaid=s.status==="pend
           <button type="button" class="btn btn-ghost" data-srv-addon="auto_renew" data-server-id="${esc(s.id)}">${esc(s.auto_renew?tr("srv_auto_on"):tr("srv_auto_off"))}</button>
         </div>
         <p class="faint server-command-status" aria-live="polite"></p>
-      </details>`;}else if(payErr){body=`<div class="server-lock">
+      </details>`;}else if(dead&&paidInv){body=`<div class="server-lock">
+        <p>${esc(tr("dep_cancelled_t"))}</p>
+        <div class="panel-card-actions"><a class="btn btn-primary" href="${home()}deploy/">${esc(tr("launch"))}</a></div>
+      </div>`;}else if(payErr){body=`<div class="server-lock">
         <p>${esc(tr("mgr_locked_err"))}</p>
         <div class="panel-card-actions">
           ${inv ? `<a class="btn btn-primary"href="${home()}pay/?retry=${esc(inv.id)}">${esc(tr("pay_err_try"))}</a>` : ""}
           <a class="btn btn-ghost" href="${home()}panel/?section=support">${esc(tr("pay_err_support"))}</a>
         </div>
+      </div>`;}else if(locked){body=`<div class="server-lock">
+        <p>${esc(tr("dep_locked_t",{money:money(need)}))}</p>
+        <dl class="fund-math">
+          <div><dt>${esc(tr("dep_need_lbl"))}</dt><dd class="num">${esc(money(need))}</dd></div>
+          <div><dt>${esc(tr("dep_in_lbl"))}</dt><dd class="num">${esc(money(dep))}</dd></div>
+        </dl>
+        ${dep>0?`<p class="faint">${esc(tr("dep_partial_t",{have:money(dep),need:money(need)}))}</p>`:""}
+        <div class="panel-card-actions">
+          <button type="button" class="btn btn-primary" data-srv-deposit="${esc(depLeft||need)}">${esc(tr(dep>0?"dep_btn_more":"dep_btn",{money:money(depLeft||need)}))}</button>
+          <button type="button" class="btn btn-ghost" data-srv-cancel="${esc(s.id)}">${esc(tr("dep_cancel_btn"))}</button>
+        </div>
+        <p class="faint">${esc(tr("dep_note"))}</p>
+        <p class="faint">${esc(tr("dep_note_small",{money:money(50)}))}</p>
+        ${old24?`<p class="faint">${esc(tr("dep_24h",{money:money(need)}))}</p>`:""}
+      </div>`;}else if(queued){const mins=Math.max(1,Math.ceil(Number(s.activate_in||0)/60));body=`<div class="server-lock">
+        <p>${esc(tr("dep_queued_t",{min:mins}))}</p>
+        <button type="button" class="btn btn-ghost" data-refresh-status data-invoice="${esc((inv && inv.id) || "")}">${esc(tr("refresh_status"))}</button>
       </div>`;}else if(unpaid){body=`<div class="server-lock">
         <p>${esc(tr(paidInv ? "act_need" : "mgr_locked_pay",{money:money(need)}))}</p>
         <p class="faint">${esc(tr("act_need_p",{money:money(need)}))}</p>
         <div class="panel-card-actions">
           ${paidInv ? `<button type="button" class="btn btn-primary" data-srv-activate="${esc(s.id)}">${esc(tr("act_btn"))}</button>` : (inv ? `<a class="btn btn-primary" href="${home()}pay/?invoice=${esc(inv.id)}">${esc(tr("open_invoice"))}</a>` : "")}
-          <button type="button" class="btn btn-ghost" data-srv-instant="${esc(s.id)}">${esc(tr("act_instant",{money:money(prices.instant||3)}))}</button>
           ${inv ? `<button type="button" class="btn btn-ghost" data-refresh-status data-invoice="${esc(inv.id)}">${esc(tr("refresh_status"))}</button>` : ""}
         </div>
       </div>`;}else if(prov){const mins=Math.max(1,Math.ceil(Number(s.activate_in||0)/60));body=`<div class="server-lock">
@@ -204,7 +226,7 @@ return`<article class="server-card${live ? " is-live" : " is-locked"}${unpaid ? 
       </div>
       ${body}
     </article>`;}
-function serversHtml(servers,invoices){const list=servers.map((s)=>serverLi(s,invoices)).join("")||`<p class="faint">${tr("noservers")}</p>`;const pending=invoices.filter(isPendingInv);const receivedInv=invoices.filter(isReceivedInv);const prov=servers.some((s)=>s.status==="provisioning");const bannerInv=receivedInv[0]||pending[0];const banner=receivedInv.length||prov?waitFromInv(bannerInv,`<a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`,true):pending.length?waitFromInv(pending[0],`<a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`):"";return`<div class="panel-stack">
+function serversHtml(servers,invoices){const list=servers.map((s)=>serverLi(s,invoices)).join("")||`<p class="faint">${tr("noservers")}</p>`;const pending=invoices.filter(isPendingInv);const receivedInv=invoices.filter(isReceivedInv);const prov=servers.some((s)=>s.status==="queued"||s.status==="provisioning");const bannerInv=receivedInv[0]||pending[0];const banner=receivedInv.length||prov?waitFromInv(bannerInv,`<a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`,true):pending.length?waitFromInv(pending[0],`<a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`):"";return`<div class="panel-stack">
       ${banner}
       <div class="card">
         <div class="panel-card-head">
@@ -229,10 +251,11 @@ function billingHtml(acc,invoices){const pending=invoices.filter(isPendingInv);c
     </div></div>`;}
 function withdrawHtml(acc){const min=Number(acc.withdraw_min||50);const bal=Number(acc.balance_usd||0);const pre=Math.max(min,Math.round(bal*100)/100);return`<div class="card" id="wdCard">
         <h3>${tr("withdraw_h")}</h3>
-        <p class="faint">${esc(tr("withdraw_p",{money:money(min)}))}</p>
+        <p class="faint">${esc(tr("withdraw_close_p",{money:money(min)}))}</p>
         <div class="panel-form">
           <label><span>${tr("withdraw_amt")}</span> <input id="wdAmt" type="number" min="${min}" step="0.01" value="${pre}" inputmode="decimal"></label>
           <label><span>${tr("withdraw_addr")}</span> <input id="wdAddr" maxlength="160" placeholder="T..."></label>
+          <label class="wd-close"><input id="wdClose" type="checkbox"> <span>${esc(tr("close_only"))}</span></label>
           <button type="button" class="btn btn-ghost" id="wdGo">${tr("withdraw_btn")}</button>
           <p class="faint auth-err" id="wdMsg" hidden></p>
         </div>
@@ -243,12 +266,20 @@ function recoverHtml(acc){const price=Number((acc.prices||{}).recover||5);return
         <div class="panel-card-actions"><button type="button" class="btn btn-ghost" id="recGo">${esc(tr("srv_recover",{money:money(price)}))}</button></div>
         <p class="faint" id="recMsg" hidden></p>
       </div>`;}
+function depositCardHtml(acc){const need=Number(acc.deposit_min||20);const dep=Number(acc.deposit_usd||0);const left=Number(acc.deposit_left||0);const done=left<=0;return`<div class="card" id="depCard">
+        <div class="kicker">${tr("dep_page_t")}</div>
+        <h3>${esc(money(dep))} / ${esc(money(need))}</h3>
+        <p class="faint">${esc(tr(done ? "dep_page_done" : "dep_page_p",{need:money(need)}))}</p>
+        ${done ? "" : `<div class="panel-card-actions"><button type="button" class="btn btn-primary" data-srv-deposit="${esc(left||need)}">${esc(tr(dep>0?"dep_btn_more":"dep_btn",{money:money(left||need)}))}</button></div>`}
+        <p class="faint">${esc(tr("dep_note"))}</p>
+      </div>`;}
 function balanceHtml(acc,invoices){const hist=(invoices||[]).filter((i)=>i.kind==="fund"||i.kind==="support");const rows=hist.map((i)=>{const hash=i.txid?`<code class="mono">${esc(i.txid)}</code>`:"";return`<article class="bill-card">
             <div class="bill-card-top"><b class="mono">${esc(i.code || "—")}</b><span class="status-pill">${esc(statusLabel(i.status))}</span></div>
             <p class="faint">${esc(i.coin)} · <span class="num">${money(i.usd)}</span> · ${when(i.created)}</p>
             ${hash ? `<p class="faint">${esc(tr("tx_hash"))}:${hash}</p>` : ""}
           </article>`;}).join("")||`<p class="faint">${tr("no_invoices")}</p>`;return`<div class="panel-stack">
       ${fundPickHtml(acc)}
+      ${depositCardHtml(acc)}
       ${withdrawHtml(acc)}
       ${recoverHtml(acc)}
       <div class="card">
@@ -256,10 +287,10 @@ function balanceHtml(acc,invoices){const hist=(invoices||[]).filter((i)=>i.kind=
         <div class="bill-list">${rows}</div>
       </div>
     </div>`;}
-function ticketForm(acc){const need=Number(acc.activation_min||20);const bal=Number(acc.balance_usd||0);const ok=bal+1e-9>=need;return`<form id="tixForm" class="panel-form">
+function ticketForm(acc){const need=Number(acc.deposit_min||20);const left=Number(acc.deposit_left||0);const ok=!!acc.support_ok;return`<form id="tixForm" class="panel-form">
         <label><span>${tr("subject")}</span> <input name="subject" required maxlength="120"></label>
         <label><span>${tr("message")}</span> <textarea name="body" required rows="6" maxlength="4000"></textarea></label>
-        ${ok ? "" : `<p class="faint">${esc(tr("tix_need20",{money:money(need)}))} <a href="./?section=balance" data-panel-section="balance">${esc(tr("add_funds"))}</a></p>`}
+        ${ok ? "" : `<p class="faint">${esc(tr("dep_ticket_need",{money:money(left||need)}))} <a href="./?section=balance" data-panel-section="balance">${esc(tr("add_funds"))}</a></p>`}
         <button class="btn btn-primary" type="submit"${ok ? "" : " disabled"}>${tr("send")}</button>
       </form>`;}
 function sentTickets(tickets){return(tickets||[]).filter((t)=>{const s=t.status||"open";return s!=="draft"&&s!=="closed";});}
@@ -294,7 +325,7 @@ window.setTimeout(()=>{btn.textContent=tr("copy");},2500);});document.querySelec
 
 let autoTimer=null;
 function scheduleAuto(servers){if(autoTimer){clearTimeout(autoTimer);autoTimer=null;}
-const waiting=(servers||[]).some((x)=>x.status==="pending_payment"||x.status==="provisioning");
+const waiting=(servers||[]).some((x)=>x.status==="pending_payment"||x.status==="paid_locked"||x.status==="deposit_partial"||x.status==="queued"||x.status==="provisioning");
 if(!waiting)return;
 autoTimer=setTimeout(async()=>{autoTimer=null;if(switching)return;
 try{if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();if(!switching)await switchSection(currentSection,{animate:false});}catch{}},15000);}
@@ -302,14 +333,16 @@ function bindExtras(){
 document.querySelectorAll("[data-copy-text]").forEach((btn)=>{btn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(btn.getAttribute("data-copy-text")||"");btn.textContent=tr("copied");}catch{}window.setTimeout(()=>{btn.textContent=tr("copy");},2500);});});
 document.querySelectorAll("[data-srv-activate]").forEach((btn)=>{btn.addEventListener("click",async()=>{if(btn.disabled)return;btn.disabled=true;
 try{await window.NV.api("/server/activate",{method:"POST",body:JSON.stringify({server_id:Number(btn.getAttribute("data-srv-activate"))})});if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection(currentSection,{animate:false});}catch(e){showInline(btn,e.message);btn.disabled=false;}});});
-document.querySelectorAll("[data-srv-instant]").forEach((btn)=>{btn.addEventListener("click",async()=>{if(btn.disabled)return;btn.disabled=true;
-try{const data=await window.NV.api("/server/instant",{method:"POST",body:JSON.stringify({server_id:Number(btn.getAttribute("data-srv-instant")),coin:"USDT-TRC20"})});location.href=home()+"pay/?invoice="+encodeURIComponent(data.invoice_id);}catch(e){showInline(btn,e.message);btn.disabled=false;}});});
+document.querySelectorAll("[data-srv-deposit]").forEach((btn)=>{btn.addEventListener("click",()=>{if(btn.disabled)return;startFundPay(Number(btn.getAttribute("data-srv-deposit"))||undefined);});});
+document.querySelectorAll("[data-srv-cancel]").forEach((btn)=>{btn.addEventListener("click",async()=>{if(btn.disabled)return;if(!window.confirm(tr("dep_cancel_btn")+"?"))return;btn.disabled=true;
+try{await window.NV.api("/server/cancel",{method:"POST",body:JSON.stringify({server_id:Number(btn.getAttribute("data-srv-cancel"))})});if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection(currentSection,{animate:false});}catch(e){showInline(btn,e.message);btn.disabled=false;}});});
 document.querySelectorAll("[data-srv-addon]").forEach((btn)=>{btn.addEventListener("click",async()=>{if(btn.disabled||btn.dataset.busy)return;btn.dataset.busy="1";btn.disabled=true;
 const addon=btn.getAttribute("data-srv-addon");const host=btn.closest(".server-card");const payload={addon:addon,server_id:Number(btn.getAttribute("data-server-id"))};
 if(addon==="relocate"){const sel=host&&host.querySelector("[data-srv-loc]");payload.loc=sel?sel.value:"";}
 try{await window.NV.api("/server/addon",{method:"POST",body:JSON.stringify(payload)});delete btn.dataset.busy;if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection(currentSection,{animate:false});}catch(e){commandStatus(host,e.message,true);showInline(btn,e.message);delete btn.dataset.busy;btn.disabled=false;}});});
-document.getElementById("wdGo")?.addEventListener("click",async(ev)=>{const btn=ev.currentTarget;const msg=document.getElementById("wdMsg");const amount=Number((document.getElementById("wdAmt")||{}).value||0);const address=String((document.getElementById("wdAddr")||{}).value||"").trim();if(!address){if(msg){msg.hidden=false;msg.textContent=tr("withdraw_addr");}return;}
-btn.disabled=true;try{await window.NV.api("/withdraw",{method:"POST",body:JSON.stringify({amount:amount,address:address})});if(msg){msg.hidden=false;msg.classList.remove("auth-err");msg.textContent=tr("withdraw_ok");}if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection("balance",{animate:false});}catch(e){if(msg){msg.hidden=false;msg.classList.add("auth-err");msg.textContent=e.message;}btn.disabled=false;}});
+document.getElementById("wdGo")?.addEventListener("click",async(ev)=>{const btn=ev.currentTarget;const msg=document.getElementById("wdMsg");const amount=Number((document.getElementById("wdAmt")||{}).value||0);const address=String((document.getElementById("wdAddr")||{}).value||"").trim();const close=!!(document.getElementById("wdClose")||{}).checked;if(!address){if(msg){msg.hidden=false;msg.textContent=tr("withdraw_addr");}return;}
+if(!close){if(msg){msg.hidden=false;msg.classList.add("auth-err");msg.textContent=tr("close_only");}return;}
+btn.disabled=true;try{await window.NV.api("/withdraw",{method:"POST",body:JSON.stringify({amount:amount,address:address,close:true})});if(msg){msg.hidden=false;msg.classList.remove("auth-err");msg.textContent=tr("withdraw_ok");}if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection("balance",{animate:false});}catch(e){if(msg){msg.hidden=false;msg.classList.add("auth-err");msg.textContent=e.message;}btn.disabled=false;}});
 document.getElementById("recGo")?.addEventListener("click",async(ev)=>{const btn=ev.currentTarget;const msg=document.getElementById("recMsg");btn.disabled=true;
 try{const data=await window.NV.api("/server/addon",{method:"POST",body:JSON.stringify({addon:"recover"})});if(data.account_token)window.NV.saveAccountToken(data.account_token);if(msg){msg.hidden=false;msg.textContent=tr("token_new",{token:data.account_token||""});}if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();}catch(e){if(msg){msg.hidden=false;msg.textContent=e.message;}btn.disabled=false;}});
 }

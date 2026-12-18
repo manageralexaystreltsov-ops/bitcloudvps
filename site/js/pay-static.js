@@ -45,14 +45,14 @@
       return n + " " + word;
     },
     regTitle: "Как проходит оплата",
-    p1: "Цена тарифа — первый платёж. Сервер создаётся сразу, но доступ (IP, root, пароль) открывается при балансе $20: если не хватает, доплатите разницу одним пополнением.",
+    p1: "Цена тарифа — первый платёж. Сервер создаётся сразу, но доступ (IP, root, пароль) открывается после депозита активации $20. Депозит остаётся на счету и идёт на продление — это не доплата за сервер.",
     p2: "Активация не мгновенная: развёртывание занимает 3–10 минут. Статус виден в кабинете, кнопка «Обновить статус» перечитывает его.",
-    p3: "Тикеты принимаются при балансе от $20. Деньги на балансе не сгорают: их можно потратить на продление и услуги, вывод — от $50.",
-    p4: "Допродажи в кабинете: мгновенная активация $3, смена локации $2, переустановка ОС $1.50, бэкап $1/мес, восстановление токена $5. Автопродление списывается с баланса за 7 дней до конца срока.",
+    p3: "Тикеты принимаются при депозите от $20. Депозит не сгорает: он идёт на продление и услуги, вывод — при закрытии аккаунта и от $50.",
+    p4: "Допродажи в кабинете: смена локации $2, переустановка ОС $1.50, бэкап $1/мес, восстановление токена $5. Автопродление списывается с баланса за 7 дней до конца срока.",
     email: "Почта для документов:",
     note: "Оплата идёт напрямую на кошелёк. Страница не создаёт счёт: подтверждение — по хешу транзакции.",
     heroTitle: "Оплата",
-    heroLead: "Переведите точную сумму на кошелёк. Активация — при балансе $20, развёртывание занимает 3–10 минут.",
+    heroLead: "Переведите точную сумму на кошелёк. Активация — после депозита 20 $, развёртывание занимает 3–10 минут.",
     step1: "Конфигурация"
   } : {
     order: "Order",
@@ -81,14 +81,14 @@
     s4: (c) => "We check " + c + " and hand over access.",
     conf: (n) => n + " confirmations",
     regTitle: "How payment works",
-    p1: "The plan price is the first payment. The server is created right away, but access (IP, root, password) opens once your balance reaches $20 — top up the difference in one payment if needed.",
+    p1: "The plan price is the first payment. The server is created right away, but access (IP, root, password) opens after a $20 activation deposit. The deposit stays on your account and goes toward renewals — it is not a surcharge on the server.",
     p2: "Activation is not instant: deployment takes 3–10 minutes. The status shows in the panel and Refresh status re-reads it.",
-    p3: "Tickets are accepted with a balance of $20 or more. Balance never expires: spend it on renewals and services; withdrawal starts at $50.",
-    p4: "Services in the panel: instant activation $3, location change $2, OS reinstall $1.50, backup $1/mo, token recovery $5. Auto-renew charges the balance 7 days before the term ends.",
+    p3: "Tickets are accepted with a deposit of $20 or more. The deposit never expires: it goes toward renewals and services; withdrawal is on account closure, from $50.",
+    p4: "Services in the panel: location change $2, OS reinstall $1.50, backup $1/mo, token recovery $5. Auto-renew charges the balance 7 days before the term ends.",
     email: "Paperwork:",
     note: "Payment goes straight to the wallet. This page creates no invoice: confirmation is by transaction hash.",
     heroTitle: "Payment",
-    heroLead: "Send the exact amount to the wallet. Activation requires a $20 balance; deployment takes 3–10 minutes.",
+    heroLead: "Send the exact amount to the wallet. Activation follows a $20 deposit; deployment takes 3–10 minutes.",
     step1: "Configuration"
   };
 

@@ -33,9 +33,9 @@ DEMO_PASSWORD = "demo-password-123"
 FUND_MIN, FUND_MAX = 10.0, 5000.0
 FUND_PRESETS = [10, 20, 50, 100, 250, 500]
 FUND_BONUS = [{"pay": 100, "rate": 0.03}, {"pay": 500, "rate": 0.05}, {"pay": 1000, "rate": 0.08}]
-ACTIVATION_MIN = 20.0           # balance required before a server is deployed
+ACTIVATION_MIN = 20.0           # activation deposit a server waits for
+DEPOSIT_MIN = ACTIVATION_MIN
 WITHDRAW_MIN = 50.0             # balance can be paid out only from this amount
-PRICE_INSTANT = 3.0             # deploy now, bypassing the activation balance
 PRICE_RELOCATE = 2.0
 PRICE_REINSTALL = 1.5
 PRICE_RECOVER = 5.0
@@ -43,8 +43,7 @@ PRICE_BACKUP = 1.0
 RENEW_WINDOW = 7 * 86400        # auto-renew runs this long before expiry
 PROVISION_MIN = int(os.environ.get("PROVISION_MIN_S") or 180)
 PROVISION_MAX = int(os.environ.get("PROVISION_MAX_S") or 600)
-INSTANT_MIN = int(os.environ.get("INSTANT_MIN_S") or 20)
-INSTANT_MAX = int(os.environ.get("INSTANT_MAX_S") or 40)
+PROVISION_HOLD = int(os.environ.get("PROVISION_HOLD_S") or 60)
 REINSTALL_DELAY = int(os.environ.get("REINSTALL_DELAY_S") or 120)
 OS_LIST = ["Ubuntu 24.04", "Ubuntu 22.04", "Debian 12", "Debian 13", "AlmaLinux 9",
            "Rocky Linux 9", "Fedora 41", "Arch Linux", "Windows Server 2022", "FreeBSD 14"]
@@ -116,6 +115,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS nonces(
             address TEXT PRIMARY KEY, nonce TEXT, message TEXT, created INTEGER);
         """)
+        ensure_column(c, "accounts", "deposit_cents", "INTEGER DEFAULT 0")
         ensure_column(c, "invoices", "tx_at", "INTEGER")
         ensure_column(c, "invoices", "paid_at", "INTEGER")
         ensure_column(c, "servers", "root_pw", "TEXT")
@@ -157,12 +157,15 @@ def hash_pw(password, salt):
 
 def account_json(row):
     bal = (row["balance_cents"] or 0) / 100.0
-    funded = bal + 1e-9 >= ACTIVATION_MIN
+    dep = (row["deposit_cents"] or 0) / 100.0
+    funded = dep + 1e-9 >= DEPOSIT_MIN
     return {"email": row["email"] or "", "balance_usd": bal,
-            "support_ok": funded, "support_deposit": ACTIVATION_MIN,
-            "ticket_ok": funded, "activation_min": ACTIVATION_MIN,
-            "withdraw_min": WITHDRAW_MIN,
-            "prices": {"instant": PRICE_INSTANT, "relocate": PRICE_RELOCATE,
+            "deposit_usd": dep, "deposit_min": DEPOSIT_MIN,
+            "deposit_left": round(max(0.0, DEPOSIT_MIN - dep), 2),
+            "support_ok": funded, "support_deposit": DEPOSIT_MIN,
+            "ticket_ok": funded, "activation_min": DEPOSIT_MIN,
+            "withdraw_min": WITHDRAW_MIN, "withdraw_close_only": True,
+            "prices": {"relocate": PRICE_RELOCATE,
                        "reinstall": PRICE_REINSTALL, "recover": PRICE_RECOVER,
                        "backup": PRICE_BACKUP},
             "fund_min": FUND_MIN, "fund_max": FUND_MAX,
@@ -198,9 +201,13 @@ def server_json(row, now=None):
     status = row["status"] or ""
     live = status == "active"
     eta = 0
-    if row["provision_at"] and status == "provisioning":
+    if row["provision_at"] and status == "queued":
+        eta = max(0, int(row["provision_at"]) - now) + PROVISION_HOLD
+    elif row["provision_at"] and status == "provisioning":
         eta = max(0, int(row["provision_at"]) - now)
-    reason = {"pending_payment": "balance", "provisioning": "deploy"}.get(status, "")
+    reason = {"pending_payment": "pay", "paid_locked": "deposit",
+              "deposit_partial": "deposit", "queued": "queue",
+              "provisioning": "deploy"}.get(status, "")
     return {"id": row["id"], "order_id": row["order_id"], "plan": row["plan"],
             "label": row["label"] or row["plan"], "loc": row["loc"], "os": row["os"],
             "status": status, "power_state": row["power_state"] or "on",
@@ -230,6 +237,33 @@ def start_provision(conn, srv, now, lo, hi):
     return now + delay
 
 
+def deposit_status(acc):
+    """Status a paid order takes while it waits for the activation deposit."""
+    dep = acc["deposit_cents"] or 0
+    if dep >= int(round(DEPOSIT_MIN * 100)):
+        return "queued"
+    return "paid_locked" if dep <= 0 else "deposit_partial"
+
+
+def queue_server(conn, srv, now):
+    """Delay the deploy by 3-10 minutes once the deposit is in."""
+    delay = random.randint(min(PROVISION_MIN, PROVISION_MAX), max(PROVISION_MIN, PROVISION_MAX))
+    conn.execute("UPDATE servers SET status='queued', provision_at=? WHERE id=?",
+                 (now + delay, srv["id"]))
+    return now + delay
+
+
+def sync_deposit_orders(conn, acc, now):
+    """Move paid orders between deposit states as the deposit grows."""
+    status = deposit_status(acc)
+    for srv in conn.execute("SELECT * FROM servers WHERE account_id=? AND "
+                            "status IN ('paid_locked','deposit_partial')",
+                            (acc["id"],)).fetchall():
+        conn.execute("UPDATE servers SET status=? WHERE id=?", (status, srv["id"]))
+        if status == "queued":
+            queue_server(conn, srv, now)
+
+
 def ticket_json(row):
     return {"id": row["id"], "subject": row["subject"], "body": row["body"],
             "status": row["status"] or "open", "created": row["created"]}
@@ -250,25 +284,23 @@ def advance(conn):
         kind = inv["kind"] or "vps"
         if kind in ("fund", "support"):
             cents = int(round(inv["usd"] * 100))
-            conn.execute("UPDATE accounts SET balance_cents=balance_cents+? WHERE id=?",
-                         (cents, inv["account_id"]))
+            conn.execute("UPDATE accounts SET balance_cents=balance_cents+?, "
+                         "deposit_cents=deposit_cents+? WHERE id=?",
+                         (cents, cents, inv["account_id"]))
             acc = conn.execute("SELECT * FROM accounts WHERE id=?", (inv["account_id"],)).fetchone()
-            if (acc["balance_cents"] or 0) >= int(ACTIVATION_MIN * 100):
-                for srv in conn.execute("SELECT * FROM servers WHERE account_id=? AND "
-                                        "status='pending_payment'", (inv["account_id"],)).fetchall():
-                    start_provision(conn, srv, now, PROVISION_MIN, PROVISION_MAX)
-        elif kind == "instant":
-            srv = conn.execute("SELECT * FROM servers WHERE id=? AND account_id=?",
-                               (inv["order_id"], inv["account_id"])).fetchone()
-            if srv and srv["status"] in ("pending_payment", "provisioning"):
-                start_provision(conn, srv, now, INSTANT_MIN, INSTANT_MAX)
+            sync_deposit_orders(conn, acc, now)
         else:
             acc = conn.execute("SELECT * FROM accounts WHERE id=?", (inv["account_id"],)).fetchone()
-            funded = (acc["balance_cents"] or 0) >= int(ACTIVATION_MIN * 100)
+            status = deposit_status(acc)
             for srv in conn.execute("SELECT * FROM servers WHERE order_id=? AND "
                                     "status='pending_payment'", (inv["id"],)).fetchall():
-                if funded:
-                    start_provision(conn, srv, now, PROVISION_MIN, PROVISION_MAX)
+                conn.execute("UPDATE servers SET status=? WHERE id=?", (status, srv["id"]))
+                if status == "queued":
+                    queue_server(conn, srv, now)
+    for srv in conn.execute("SELECT * FROM servers WHERE status='queued'").fetchall():
+        if not srv["provision_at"] or now < srv["provision_at"]:
+            continue
+        start_provision(conn, srv, now, PROVISION_HOLD, PROVISION_HOLD)
     for srv in conn.execute("SELECT * FROM servers WHERE status='provisioning'").fetchall():
         if not srv["provision_at"] or now < srv["provision_at"]:
             continue
@@ -536,8 +568,10 @@ class Handler(BaseHTTPRequestHandler):
                 body = str(data.get("body") or "").strip()[:4000]
                 if not subject or not body:
                     return self.error("fields", 400)
-                if (row["balance_cents"] or 0) < int(ACTIVATION_MIN * 100):
-                    return self.send_json({"error": "balance_low", "need": ACTIVATION_MIN}, 402)
+                if (row["deposit_cents"] or 0) < int(round(DEPOSIT_MIN * 100)):
+                    left = round(max(0.0, DEPOSIT_MIN - (row["deposit_cents"] or 0) / 100.0), 2)
+                    return self.send_json({"error": "deposit_low", "need": DEPOSIT_MIN,
+                                           "deposit_left": left}, 402)
                 conn.execute("INSERT INTO tickets(account_id,subject,body,status,created) VALUES(?,?,?,?,?)",
                              (row["id"], subject, body, "open", int(time.time())))
                 return self.send_json({"ok": True})
@@ -549,6 +583,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.api_activate(conn, row, data)
             if path == "/api/server/instant":
                 return self.api_instant(conn, row, data)
+            if path == "/api/server/cancel":
+                return self.api_cancel(conn, row, data)
             if path == "/api/server/addon":
                 return self.api_addon(conn, row, data)
             if path == "/api/withdraw":
@@ -644,36 +680,39 @@ class Handler(BaseHTTPRequestHandler):
         inv = conn.execute("SELECT * FROM invoices WHERE id=?", (srv["order_id"],)).fetchone()
         if not inv or inv["status"] != "paid":
             return self.send_json({"error": "unpaid"}, 402)
-        if (acc["balance_cents"] or 0) < int(ACTIVATION_MIN * 100):
-            return self.send_json({"error": "balance_low", "need": ACTIVATION_MIN}, 402)
-        start_provision(conn, srv, int(time.time()), PROVISION_MIN, PROVISION_MAX)
+        if (acc["deposit_cents"] or 0) < int(round(DEPOSIT_MIN * 100)):
+            left = round(max(0.0, DEPOSIT_MIN - (acc["deposit_cents"] or 0) / 100.0), 2)
+            return self.send_json({"error": "deposit_low", "need": DEPOSIT_MIN,
+                                   "deposit_left": left}, 402)
+        if srv["status"] in ("paid_locked", "deposit_partial"):
+            queue_server(conn, srv, int(time.time()))
+        elif srv["status"] == "queued":
+            queue_server(conn, srv, int(time.time()))
         srv = conn.execute("SELECT * FROM servers WHERE id=?", (server_id,)).fetchone()
         return self.send_json({"ok": True, "server": server_json(srv)})
 
     def api_instant(self, conn, acc, data):
+        return self.send_json({"error": "deposit_only", "need": DEPOSIT_MIN}, 402)
+
+    def api_cancel(self, conn, acc, data):
         try:
             server_id = int(data.get("server_id") or 0)
         except (TypeError, ValueError):
-            return self.error("bad_req", 400)
-        coin = str(data.get("coin") or "USDT-TRC20")
-        if coin not in COINS:
             return self.error("bad_req", 400)
         srv = conn.execute("SELECT * FROM servers WHERE id=? AND account_id=?",
                            (server_id, acc["id"])).fetchone()
         if not srv:
             return self.error("not_found", 404)
-        if srv["status"] == "active":
-            return self.error("already_active", 400)
-        inv_id = self.new_invoice(conn, acc["id"], server_id, "instant", coin, PRICE_INSTANT, 0.0,
-                                  location=srv["loc"], osname=srv["os"], months=1, plan=srv["plan"])
-        row = conn.execute("SELECT * FROM invoices WHERE id=?", (inv_id,)).fetchone()
-        return self.send_json({"invoice_id": inv_id, "invoice_code": row["code"],
-                               "crypto_amt": row["crypto_amt"], "address": row["address"],
-                               "invoice": invoice_json(row)})
+        if srv["status"] not in ("paid_locked", "deposit_partial", "queued"):
+            return self.error("bad_state", 400)
+        conn.execute("UPDATE servers SET status='cancelled' WHERE id=?", (server_id,))
+        srv = conn.execute("SELECT * FROM servers WHERE id=?", (server_id,)).fetchone()
+        return self.send_json({"ok": True, "server": server_json(srv),
+                               "deposit_usd": round((acc["deposit_cents"] or 0) / 100.0, 2)})
 
     def api_addon(self, conn, acc, data):
         addon = str(data.get("addon") or "")
-        if addon not in ("instant", "relocate", "reinstall", "backup", "auto_renew", "recover"):
+        if addon not in ("relocate", "reinstall", "backup", "auto_renew", "recover"):
             return self.error("bad_req", 400)
         now = int(time.time())
         bal = acc["balance_cents"] or 0
@@ -734,6 +773,8 @@ class Handler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             return self.error("bad_req", 400)
         address = str(data.get("address") or "").strip()[:160]
+        if not data.get("close"):
+            return self.send_json({"error": "close_only", "need": WITHDRAW_MIN}, 402)
         if not address:
             return self.error("fields", 400)
         if amount < WITHDRAW_MIN:
