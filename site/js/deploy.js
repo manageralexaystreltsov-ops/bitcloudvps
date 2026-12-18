@@ -165,7 +165,7 @@ function select(group,value){if(group==="kind"){state.kind=value;state.addons=[]
 state.authForPay=false;syncSteps(true,{kind:1,plan:1,period:1,location:2,os:3,addon:4}[group]||1);renderSummary();}
 function bind(){if(state.plan&&(paused(state.plan)||!plansFor(state.kind).some((p)=>p.id===state.plan)))state.plan="";if(!state.plan)state.plan=anchorPlan(state.kind);if(state.location&&!(cfg.locs||[]).some((l)=>l.slug===state.location))state.location="";if(state.os&&!(cfg.os||[]).includes(state.os))state.os="";renderKinds();renderPlans();renderQty();renderPeriods();renderAddons();renderLocs();renderOs();wireAccessStep();syncSteps(false);renderSummary();$("#checkout")?.addEventListener("click",(ev)=>{const act=ev.target.closest("#goPay, #quickAcc, #haveAccount, #sumBar");if(!act){const b=ev.target.closest("[data-group]");if(!b||b.disabled||b.classList.contains("is-paused"))return;select(b.dataset.group,b.dataset.value);return;}
 if(act.id==="goPay"){goPay();return;}
-if(act.id==="sumBar"){if(plan()&&period()&&state.location&&state.os){const acc=window.NV&&window.NV.account();if(acc)goPay();else showGuestConsent();return;}
+if(act.id==="sumBar"){if(plan()&&period()&&state.location&&state.os){const acc=window.NV&&window.NV.account();goPay();return;}
 document.getElementById("summary")?.scrollIntoView({behavior:reduceMotion()?"auto":"smooth",block:"start"});return;}
 if(act.id==="quickAcc"){showGuestConsent();return;}
 if(act.id==="haveAccount"){state.authForPay=true;if(window.NV&&window.NV.openAuth)window.NV.openAuth("signin");}});window.addEventListener("nv:auth",()=>{if(state.authForPay&&window.NV&&window.NV.account()){state.authForPay=false;goPay();return;}

@@ -1,0 +1,223 @@
+(function () {
+  "use strict";
+  const $ = (s, el) => (el || document).querySelector(s);
+  const cfg = (() => {
+    try { return JSON.parse($("#nv-checkout").textContent || "null"); } catch (e) { return null; }
+  })();
+  const wallets = window.NV_WALLETS || { coins: [], telegram: "", email: "" };
+  const order = (() => {
+    try { return JSON.parse(sessionStorage.getItem("nv_order") || "null"); } catch (e) { return null; }
+  })();
+  const boxes = { main: $("#spMain"), side: $("#spOrder") };
+  if (!boxes.main) return;
+
+  const lang = String(document.documentElement.lang || "en").toLowerCase().slice(0, 2);
+  const ru = lang === "ru" || lang === "uk";
+  const base = lang === "en" ? "" : "/" + lang;
+  const t = ru ? {
+    order: "Заказ",
+    none: "Конфигурация не выбрана.",
+    choose: "Выбрать сервер",
+    edit: "Изменить конфигурацию",
+    location: "Локация",
+    os: "ОС",
+    term: "Срок",
+    addons: "Дополнения",
+    due: "К оплате",
+    pay: "Оплата",
+    amount: "Сумма",
+    address: "Адрес",
+    copy: "Скопировать адрес",
+    copied: "Скопировано",
+    qrEmpty: "QR появится после выбора конфигурации",
+    warn: (n, net) => "Отправляйте только " + n + " в сети " + net + ". Другая сеть или другая монета — деньги потеряны.",
+    s1: (link) => 'Выберите конфигурацию на странице <a href="' + link + '">Запустить сервер</a>.',
+    s2: "Переведите <b>точную сумму</b> на адрес выше. Комиссию сети платит отправитель.",
+    s3: (tg) => "После отправки пришлите в Telegram" + tg + ": хеш транзакции (txid), сумму, тариф и локацию.",
+    s4: (c) => "Мы проверяем " + c + " и выдаём доступ.",
+    conf: (n) => n + " подтверждений",
+    regTitle: "Регламент оплаты",
+    p1: "Оплата засчитывается по фактическому поступлению на адрес выше. Сумма должна совпадать с указанной; при недоплате заказ не активируется до доплаты. Курс фиксируется в момент перевода, поэтому отправляйте сумму, показанную на этой странице.",
+    p2: "Срок зачисления: USDT (TRC-20) — обычно 1–3 минуты после первого подтверждения, Bitcoin — от 10 до 60 минут. Доступ выдаётся вручную после проверки транзакции.",
+    p3: "Если транзакция не видна через час, пришлите txid в поддержку. Возврат — на тот же адрес, с которого пришла оплата, за вычетом сетевой комиссии.",
+    email: "Почта для документов:",
+    note: "Страница не создаёт счёт и не проверяет блокчейн: оплата подтверждается вручную по txid.",
+    heroTitle: "Оплата",
+    heroLead: "Переведите точную сумму на кошелёк и пришлите txid. Доступ выдаётся после проверки транзакции.",
+    step1: "Конфигурация"
+  } : {
+    order: "Order",
+    none: "No configuration selected.",
+    choose: "Choose a server",
+    edit: "Edit configuration",
+    location: "Location",
+    os: "OS",
+    term: "Term",
+    addons: "Add-ons",
+    due: "Total",
+    pay: "Payment",
+    amount: "Amount",
+    address: "Address",
+    copy: "Copy address",
+    copied: "Copied",
+    qrEmpty: "The QR code appears after you pick a configuration",
+    warn: (n, net) => "Send only " + n + " on " + net + ". Another network or another coin means lost funds.",
+    s1: (link) => 'Pick a configuration on the <a href="' + link + '">Launch server</a> page.',
+    s2: "Send the <b>exact amount</b> to the address above. The network fee is paid by the sender.",
+    s3: (tg) => "After sending, message us on Telegram" + tg + ": the transaction hash (txid), the amount, the plan and the location.",
+    s4: (c) => "We check " + c + " and hand over access.",
+    conf: (n) => n + " confirmations",
+    regTitle: "Payment terms",
+    p1: "A payment counts by what actually arrives at the address above. The amount must match; an underpayment keeps the order inactive until the balance is covered. The rate is fixed at the moment of transfer, so send the amount shown on this page.",
+    p2: "Settlement: USDT (TRC-20) usually within 1–3 minutes of the first confirmation, Bitcoin from 10 to 60 minutes. Access is provisioned manually after the transaction is checked.",
+    p3: "If the transaction is not visible after an hour, send the txid to support. Refunds go to the sending address minus the network fee.",
+    email: "Paperwork:",
+    note: "This page creates no invoice and does not query the blockchain: payments are confirmed manually by txid.",
+    heroTitle: "Payment",
+    heroLead: "Send the exact amount to the wallet and report the txid. Access is provisioned after the transfer is checked.",
+    step1: "Configuration"
+  };
+
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const usd = (n) => "$" + Number(n || 0).toFixed(2);
+
+  const coinRates = { "USDT-TRC20": 1, "BTC": 97000 };
+  (cfg && cfg.coins || []).forEach((c) => { if (coinRates[c.id] == null) coinRates[c.id] = c.usd; });
+
+  function rate(coin) {
+    return Number(coinRates[coin.id]) || 1;
+  }
+  function ticker(coin) {
+    return coin.id === "USDT-TRC20" ? "USDT" : coin.id;
+  }
+  function amountFor(coin) {
+    if (!order || !order.due) return "";
+    const v = Number(order.due) / rate(coin);
+    if (coin.id === "BTC") return v.toFixed(8);
+    return v.toFixed(2);
+  }
+  function uriFor(coin, amount) {
+    if (!coin.address || coin.address.indexOf("ВСТАВЬТЕ") >= 0) return "";
+    if (!amount) return coin.uri + coin.address;
+    return coin.uri + coin.address + "?amount=" + amount;
+  }
+  function tgLink() {
+    const s = String(wallets.telegram || "").trim();
+    if (!s || s.indexOf("ВСТАВЬТЕ") >= 0) return "";
+    return "https://t.me/" + s.replace(/^@/, "");
+  }
+
+  let current = wallets.coins[0] || { id: "USDT-TRC20", name: "USDT (TRC-20)", network: "Tron · TRC-20", address: "", uri: "tron:" };
+  let ratesLoaded = false;
+  let ratesPending = false;
+
+  function summaryHtml() {
+    if (!order) {
+      return `<h2 class="sp-h2">${esc(t.order)}</h2>
+        <p class="faint">${esc(t.none)}</p>
+        <a class="btn btn-primary" href="${base}/deploy/">${esc(t.choose)}</a>`;
+    }
+    const lines = [
+      [order.planName || order.plan, order.kind],
+      [order.city || order.location, t.location],
+      [order.os, t.os],
+      [order.termLabel || (order.period ? order.period + " " + (ru ? "мес." : "mo") : ""), t.term],
+      [order.addonLines && order.addonLines.length ? order.addonLines.join(", ") : "", t.addons]
+    ].filter((x) => x[0]);
+    return `<h2 class="sp-h2">${esc(t.order)}</h2>
+      ${lines.map((l) => `<div class="sp-row"><span>${esc(l[1])}</span><b>${esc(l[0])}</b></div>`).join("")}
+      <div class="sp-total"><span>${esc(t.due)}</span><b>${usd(order.due)}</b></div>
+      <a class="sp-edit" href="${base}/deploy/">${esc(t.edit)}</a>`;
+  }
+
+  function coinTabs() {
+    return wallets.coins.map((c, i) => `<button type="button" class="sp-coin${c.id === current.id ? " on" : ""}" data-i="${i}">
+      <span>${esc(c.name)}</span><small>${esc(c.network)}</small></button>`).join("");
+  }
+
+  function mainHtml() {
+    const amt = amountFor(current);
+    const uri = uriFor(current, amt);
+    const qr = uri && window.NV_QR
+      ? `<div class="sp-qr">${window.NV_QR.svg(uri)}</div>`
+      : `<div class="sp-qr sp-qr-empty">${esc(t.qrEmpty)}</div>`;
+    const address = current.address || "";
+    const tgUrl = tgLink();
+    const tg = tgUrl ? ` <a href="${tgUrl}" target="_blank" rel="noopener">${esc(wallets.telegram)}</a>` : "";
+    const need = Number((wallets.confirm || {})[current.id] || 0);
+    return `
+      <h2 class="sp-h2">${esc(t.pay)}</h2>
+      <div class="sp-coins">${coinTabs()}</div>
+      <div class="sp-amount">
+        <span>${esc(t.amount)}</span>
+        <b>${amt ? esc(amt) + " " + esc(ticker(current)) : "—"}</b>
+      </div>
+      <div class="sp-addr">
+        <span>${esc(t.address)} ${esc(current.network)}</span>
+        <code id="spAddr">${esc(address)}</code>
+        <button type="button" class="btn sp-copy" id="spCopyAddr">${esc(t.copy)}</button>
+      </div>
+      ${qr}
+      <p class="sp-warn">${esc(t.warn(current.name, current.network))}</p>
+      <ol class="sp-steps">
+        <li>${t.s1(base + "/deploy/")}</li>
+        <li>${t.s2}</li>
+        <li>${t.s3(tg)}</li>
+        <li>${esc(t.s4(need ? t.conf(need) : (ru ? "подтверждения сети" : "the network confirmations")))}</li>
+      </ol>
+      <div class="sp-reg">
+        <h3>${esc(t.regTitle)}</h3>
+        <p>${esc(t.p1)}</p>
+        <p>${esc(t.p2)}</p>
+        <p>${esc(t.p3)}</p>
+        ${wallets.email ? `<p>${esc(t.email)} <a href="mailto:${esc(wallets.email)}">${esc(wallets.email)}</a></p>` : ""}
+      </div>
+      <p class="sp-note">${esc(t.note)}</p>`;
+  }
+
+  function paint() {
+    boxes.side.innerHTML = summaryHtml();
+    boxes.main.innerHTML = mainHtml();
+    boxes.main.querySelectorAll(".sp-coin").forEach((b) => {
+      b.addEventListener("click", () => { current = wallets.coins[+b.dataset.i]; paint(); });
+    });
+    const copy = $("#spCopyAddr");
+    if (copy) copy.addEventListener("click", async () => {
+      const text = current.address || "";
+      try { await navigator.clipboard.writeText(text); } catch (e) {
+        const r = document.createRange(); r.selectNodeContents($("#spAddr"));
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        try { document.execCommand("copy"); } catch (e2) {}
+        sel.removeAllRanges();
+      }
+      copy.textContent = t.copied;
+      setTimeout(() => { copy.textContent = t.copy; }, 1400);
+    });
+
+    if (order && order.due && !ratesLoaded && !ratesPending) {
+      ratesPending = true;
+      fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,tether&vs_currencies=usd", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d && d.bitcoin && d.bitcoin.usd) coinRates.BTC = d.bitcoin.usd;
+          if (d && d.tether && d.tether.usd) coinRates["USDT-TRC20"] = d.tether.usd;
+          ratesPending = false;
+          ratesLoaded = true;
+          paint();
+        })
+        .catch(() => { ratesPending = false; });
+    }
+  }
+
+  const heroTitle = $("#spHeroTitle");
+  if (heroTitle) heroTitle.textContent = t.heroTitle;
+  const heroLead = $("#spHeroLead");
+  if (heroLead) heroLead.textContent = t.heroLead;
+  const step1 = $("#spStep1");
+  if (step1) { step1.textContent = t.step1; step1.href = base + "/deploy/"; }
+  const step2 = $("#spStep2");
+  if (step2) step2.textContent = t.pay;
+
+  paint();
+})();
