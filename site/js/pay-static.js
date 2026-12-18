@@ -5,20 +5,39 @@
     try { return JSON.parse($("#nv-checkout").textContent || "null"); } catch (e) { return null; }
   })();
   const wallets = window.NV_WALLETS || { coins: [], telegram: "", email: "" };
-  const order = (() => {
-    try { return JSON.parse(sessionStorage.getItem("nv_order") || "null"); } catch (e) { return null; }
+  const qid = (() => {
+    const v = String(new URLSearchParams(location.search).get("o") || "").toLowerCase();
+    return /^[a-z0-9]{8,16}$/.test(v) ? v : "";
   })();
+  const order = (() => {
+    let o = null;
+    if (qid) { try { o = JSON.parse(localStorage.getItem("nv_order:" + qid) || "null"); } catch (e) {} }
+    if (!o) { try { o = JSON.parse(sessionStorage.getItem("nv_order") || "null"); } catch (e) {} }
+    if (!o && !qid) {
+      try {
+        const last = localStorage.getItem("nv_order_last");
+        if (last) o = JSON.parse(localStorage.getItem("nv_order:" + last) || "null");
+      } catch (e) {}
+    }
+    if (o && !o.id) o.id = qid || "";
+    return o;
+  })();
+  if (order && order.id && !qid) {
+    try { history.replaceState(null, "", location.pathname + "?o=" + encodeURIComponent(order.id) + location.hash); } catch (e) {}
+  }
   const boxes = { main: $("#spMain"), side: $("#spOrder") };
   if (!boxes.main) return;
 
   const lang = String(document.documentElement.lang || "en").toLowerCase().slice(0, 2);
   const ru = lang === "ru" || lang === "uk";
   const base = lang === "en" ? "" : "/" + lang;
+  const deployHref = base + "/deploy/" + (order && order.id ? "?o=" + encodeURIComponent(order.id) : "");
   const t = ru ? {
     order: "Заказ",
     none: "Конфигурация не выбрана.",
     choose: "Выбрать сервер",
     edit: "Изменить конфигурацию",
+    ref: "Номер заказа",
     location: "Локация",
     os: "ОС",
     term: "Срок",
@@ -59,6 +78,7 @@
     none: "No configuration selected.",
     choose: "Choose a server",
     edit: "Edit configuration",
+    ref: "Order ref",
     location: "Location",
     os: "OS",
     term: "Term",
@@ -143,7 +163,8 @@
     return `<h2 class="sp-h2">${esc(t.order)}</h2>
       ${lines.map((l) => `<div class="sp-row"><span>${esc(l[1])}</span><b>${esc(l[0])}</b></div>`).join("")}
       <div class="sp-total"><span>${esc(t.due)}</span><b>${usd(order.due)}</b></div>
-      <a class="sp-edit" href="${base}/deploy/">${esc(t.edit)}</a>`;
+      ${order.id ? `<div class="sp-row sp-ref"><span>${esc(t.ref)}</span><b><code>${esc(order.id)}</code></b></div>` : ""}
+      <a class="sp-edit" href="${deployHref}">${esc(t.edit)}</a>`;
   }
 
   function coinTabs() {
@@ -180,7 +201,7 @@
       ${qr}
       <p class="sp-warn">${esc(t.warn(current.name, current.network))}</p>
       <ol class="sp-steps">
-        <li>${t.s1(base + "/deploy/")}</li>
+        <li>${t.s1(deployHref)}</li>
         <li>${t.s2}</li>
         <li>${t.s3(contact)}</li>
         <li>${esc(t.s4(need ? t.conf(need) : (ru ? "подтверждения сети" : "the network confirmations")))}</li>
@@ -243,7 +264,7 @@
   const heroLead = $("#spHeroLead");
   if (heroLead) heroLead.textContent = t.heroLead;
   const step1 = $("#spStep1");
-  if (step1) { step1.textContent = t.step1; step1.href = base + "/deploy/"; }
+  if (step1) { step1.textContent = t.step1; step1.href = deployHref; }
   const step2 = $("#spStep2");
   if (step2) step2.textContent = t.pay;
 
