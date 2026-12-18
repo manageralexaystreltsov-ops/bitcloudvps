@@ -9,9 +9,76 @@
     const v = String(new URLSearchParams(location.search).get("o") || "").toLowerCase();
     return /^[a-z0-9]{8,16}$/.test(v) ? v : "";
   })();
+  const rawHash = (() => {
+    const m = location.hash.match(/[#&]d=([A-Za-z0-9_-]{8,400})/);
+    return m ? m[1] : "";
+  })();
+  function hashId(raw) {
+    let h = 2166136261;
+    for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return "d" + (h >>> 0).toString(36).padStart(6, "0").slice(0, 7);
+  }
+  function b64uDec(raw) {
+    let s = String(raw).replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+    while (s.length % 4) s += "=";
+    const bin = atob(s);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder("utf-8").decode(bytes);
+  }
+  function plansOf(kind) {
+    return (cfg && cfg[kind] || []);
+  }
+  function hashOrder(raw) {
+    if (!cfg || !raw) return null;
+    let s = "";
+    try { s = b64uDec(raw); } catch (e) { return null; }
+    const a = String(s).split("/");
+    if (a.length < 8 || a[0] !== "1") return null;
+    const kind = a[1];
+    if (["vps", "storage", "dedicated"].indexOf(kind) < 0) return null;
+    const p = plansOf(kind).find((x) => x.id === a[2]);
+    if (!p) return null;
+    const loc = (cfg.locs || []).find((l) => l.slug === a[3]);
+    if (!loc) return null;
+    const os = (cfg.os || [])[parseInt(a[4], 10)];
+    if (!os) return null;
+    const months = parseInt(a[5], 10);
+    if ([1, 3, 12].indexOf(months) < 0) return null;
+    const qty = Math.min(10, Math.max(1, parseInt(a[6], 10) || 1));
+    const valid = (cfg.addons && cfg.addons[kind]) || [];
+    const addons = String(a[7] || "").split("|").filter((id) => id && valid.some((x) => x.id === id));
+    const salt = /^[a-z0-9]{2,8}$/.test(String(a[8] || "")) ? String(a[8]) : "";
+    const per = (cfg.periods || []).find((x) => x.months === months) || null;
+    const disc = per ? per.discount : 0;
+    const subBase = p.price * months;
+    let offBase = +(subBase * disc).toFixed(2);
+    let dueBase = +(subBase - offBase).toFixed(2);
+    if (months === 12 && p.annual) { dueBase = +Number(p.annual).toFixed(2); offBase = +(subBase - dueBase).toFixed(2); }
+    const addonLines = [];
+    let addonDue = 0;
+    valid.forEach((ad) => {
+      if (addons.indexOf(ad.id) < 0) return;
+      const line = ad.once ? +Number(ad.price).toFixed(2) : +((ad.price * months) * (1 - disc)).toFixed(2);
+      addonDue += line;
+      addonLines.push({ id: ad.id, due: line, once: !!ad.once });
+    });
+    addonDue = +addonDue.toFixed(2);
+    dueBase = +(dueBase + addonDue).toFixed(2);
+    addonLines.forEach((l) => { l.due = +(l.due * qty).toFixed(2); });
+    return {
+      id: hashId(raw), at: 0, kind, plan: p.id, planName: p.name, salt,
+      location: loc.slug, city: loc.city, os,
+      period: per ? per.label : "", termLabel: per ? per.label : "",
+      due: +(dueBase * qty).toFixed(2), sub: +(subBase * qty).toFixed(2), off: +(offBase * qty).toFixed(2),
+      discount: disc, months, addons, addonLines, qty, label: "", ssh_public: ""
+    };
+  }
+  const fromHash = rawHash ? hashOrder(rawHash) : null;
   const order = (() => {
     let o = null;
     if (qid) { try { o = JSON.parse(localStorage.getItem("nv_order:" + qid) || "null"); } catch (e) {} }
+    if (!o && fromHash) o = fromHash;
     if (!o) { try { o = JSON.parse(sessionStorage.getItem("nv_order") || "null"); } catch (e) {} }
     if (!o && !qid) {
       try {
@@ -19,11 +86,13 @@
         if (last) o = JSON.parse(localStorage.getItem("nv_order:" + last) || "null");
       } catch (e) {}
     }
-    if (o && !o.id) o.id = qid || "";
+    if (o && (qid || !o.id)) o.id = qid || o.id || "";
     return o;
   })();
   if (order && order.id && !qid) {
-    try { history.replaceState(null, "", location.pathname + "?o=" + encodeURIComponent(order.id) + location.hash); } catch (e) {}
+    try {
+      history.replaceState(null, "", location.pathname + "?o=" + encodeURIComponent(order.id) + (rawHash ? "#d=" + rawHash : ""));
+    } catch (e) {}
   }
   const boxes = { main: $("#spMain"), side: $("#spOrder") };
   if (!boxes.main) return;
@@ -31,7 +100,7 @@
   const lang = String(document.documentElement.lang || "en").toLowerCase().slice(0, 2);
   const ru = lang === "ru" || lang === "uk";
   const base = lang === "en" ? "" : "/" + lang;
-  const deployHref = base + "/deploy/" + (order && order.id ? "?o=" + encodeURIComponent(order.id) : "");
+  const deployHref = base + "/deploy/" + (order && order.id ? "?o=" + encodeURIComponent(order.id) : "") + (rawHash ? "#d=" + rawHash : "");
   const t = ru ? {
     order: "Заказ",
     none: "Конфигурация не выбрана.",
