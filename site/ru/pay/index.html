@@ -204,6 +204,19 @@
 .sp-reg p{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
 .sp-note{margin:0;font-size:12px;color:var(--faint)}
 .sp-main a,.sp-side a{color:var(--accent)}
+.sp-tx{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:10px}
+.sp-tx h3{margin:0;font-size:16px}
+.sp-tx-lead{margin:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+.sp-tx-meta{margin:0;font-size:12.5px;line-height:1.6;color:var(--faint);word-break:break-word}
+.sp-tx-field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--muted)}
+.sp-tx-field input,.sp-tx-field textarea{width:100%;background:var(--bg-elev);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text);font:inherit;font-size:14px}
+.sp-tx-field input:focus,.sp-tx-field textarea:focus{outline:none;border-color:var(--accent)}
+.sp-tx-field textarea{resize:vertical;min-height:56px}
+.sp-tx-err{margin:0;color:var(--warn);font-size:13px}
+.sp-tx-err[hidden]{display:none}
+.sp-tx-fail{display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.55;color:var(--muted);border:1px solid var(--line-2);border-radius:10px;padding:12px}
+.sp-tx-fail[hidden]{display:none}
+.sp-tx-btnrow{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 <section class="hero hero-checkout"><div class="wrap"><nav class="checkout-flow" aria-label="Checkout"><a class="checkout-step is-done" href="/deploy/" id="spStep1">Configuration</a><span class="checkout-sep" aria-hidden="true"></span><span class="checkout-step is-current" id="spStep2">Payment</span></nav><div class="checkout-head"><h1 id="spHeroTitle">Payment</h1><p class="lead" id="spHeroLead">Send the exact amount to the wallet and report the txid. Access is provisioned after the transfer is checked.</p></div></div></section>
 <section class="section section-pay"><div class="wrap sp-board"><aside class="card sp-side" id="spOrder"></aside><div class="card sp-main" id="spMain"></div></div></section>

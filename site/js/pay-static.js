@@ -141,7 +141,26 @@
     note: "Оплата идёт напрямую на кошелёк. Страница не создаёт счёт: подтверждение — по хешу транзакции.",
     heroTitle: "Оплата",
     heroLead: "Переведите точную сумму на кошелёк. Активация — после депозита 20 $, развёртывание занимает 3–10 минут.",
-    step1: "Конфигурация"
+    step1: "Конфигурация",
+    tx: {
+      title: "Подтверждение оплаты",
+      lead: "Вставьте хеш транзакции: он уходит на проверку, доступ открывается после подтверждения сети.",
+      txid: "Хеш транзакции (txid)",
+      txidPh: "64 символа, без пробелов",
+      contact: "Куда ответить: Telegram или e-mail",
+      contactPh: "@username или mail@example.com",
+      note: "Комментарий",
+      send: "Отправить хеш",
+      sending: "Отправляем…",
+      errEmpty: "Введите хеш транзакции.",
+      errShape: (ex) => "Для этой сети хеш должен быть " + ex + ".",
+      hintHex: "64 hex-символа",
+      fail: "Отправить автоматически не удалось. Скопируйте текст заказа и пришлите в Telegram или на почту — данные уже внутри.",
+      failNoChannel: "Канал отправки не настроен. Скопируйте текст заказа и пришлите в поддержку.",
+      copy: "Скопировать текст заказа",
+      copied: "Скопировано",
+      tg: "Открыть Telegram"
+    }
   } : {
     order: "Order",
     none: "No configuration selected.",
@@ -178,7 +197,26 @@
     note: "Payment goes straight to the wallet. This page creates no invoice: confirmation is by transaction hash.",
     heroTitle: "Payment",
     heroLead: "Send the exact amount to the wallet. Activation follows a $20 deposit; deployment takes 3–10 minutes.",
-    step1: "Configuration"
+    step1: "Configuration",
+    tx: {
+      title: "Payment confirmation",
+      lead: "Paste the transaction hash. We check it in the explorer and open access once the network confirms.",
+      txid: "Transaction hash (txid)",
+      txidPh: "64 characters, no spaces",
+      contact: "Where to reply: Telegram or email",
+      contactPh: "@username or mail@example.com",
+      note: "Note",
+      send: "Send hash",
+      sending: "Sending…",
+      errEmpty: "Enter the transaction hash.",
+      errShape: (ex) => "For this network the hash must be " + ex + ".",
+      hintHex: "64 hex characters",
+      fail: "Automatic delivery failed. Copy the order text and send it on Telegram or by email — the details are already inside.",
+      failNoChannel: "No delivery channel is configured. Copy the order text and send it to support.",
+      copy: "Copy order text",
+      copied: "Copied",
+      tg: "Open Telegram"
+    }
   };
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => (
@@ -241,6 +279,47 @@
       <span>${esc(c.name)}</span><small>${esc(c.network)}</small></button>`).join("");
   }
 
+  function amountText() {
+    const amt = amountFor(current);
+    return amt ? amt + " " + ticker(current) : "";
+  }
+
+  function txMeta() {
+    return [
+      order && order.id ? order.id : "",
+      order ? (order.planName || order.plan) : "",
+      order ? (order.city || order.location) : "",
+      order ? order.os : "",
+      order ? (order.termLabel || order.period) : "",
+      amountText()
+    ].filter(Boolean).join(" · ");
+  }
+
+  function txFormHtml() {
+    const netLabel = current.name + " · " + current.network;
+    return `<form class="sp-tx" id="spTxForm" novalidate data-net="${esc(current.id)}">
+      <h3>${esc(t.tx.title)}</h3>
+      <p class="sp-tx-lead">${esc(t.tx.lead)}</p>
+      <p class="sp-tx-meta">${esc(txMeta())}</p>
+      <input type="hidden" name="Order ref" value="${esc(order.id || "")}">
+      <input type="hidden" name="Plan" value="${esc(order.planName || order.plan || "")}">
+      <input type="hidden" name="Location" value="${esc(order.city || order.location || "")}">
+      <input type="hidden" name="OS" value="${esc(order.os || "")}">
+      <input type="hidden" name="Term" value="${esc(order.termLabel || order.period || "")}">
+      <input type="hidden" name="Amount" value="${esc(amountText())}">
+      <input type="hidden" name="Network" value="${esc(netLabel)}">
+      <label class="sp-tx-field"><span>${esc(t.tx.txid)}</span>
+        <input id="spTxid" name="TxID" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(t.tx.txidPh)}"></label>
+      <p class="sp-tx-err" id="spTxErr" role="alert" hidden></p>
+      <label class="sp-tx-field"><span>${esc(t.tx.contact)}</span>
+        <input id="spContact" name="Contact" type="text" autocomplete="off" placeholder="${esc(t.tx.contactPh)}"></label>
+      <label class="sp-tx-field"><span>${esc(t.tx.note)}</span>
+        <textarea id="spNote" name="Note" rows="2"></textarea></label>
+      <button class="btn btn-primary" type="submit" id="spTxSend">${esc(t.tx.send)}</button>
+      <div class="sp-tx-fail" id="spTxFail" hidden></div>
+    </form>`;
+  }
+
   function mainHtml() {
     const amt = amountFor(current);
     const uri = uriFor(current);
@@ -275,6 +354,7 @@
         <li>${t.s3(contact)}</li>
         <li>${esc(t.s4(need ? t.conf(need) : (ru ? "подтверждения сети" : "the network confirmations")))}</li>
       </ol>
+      ${order && order.due ? txFormHtml() : ""}
       <div class="sp-reg">
         <h3>${esc(t.regTitle)}</h3>
         <p>${esc(t.p1)}</p>
@@ -287,6 +367,10 @@
   }
 
   function paint() {
+    const keep = (() => {
+      const a = $("#spTxid"), b = $("#spContact"), c = $("#spNote");
+      return a || b || c ? { tx: a ? a.value : "", ct: b ? b.value : "", nt: c ? c.value : "" } : null;
+    })();
     boxes.side.innerHTML = summaryHtml();
     boxes.main.innerHTML = mainHtml();
     boxes.main.querySelectorAll(".sp-coin").forEach((b) => {
@@ -304,6 +388,110 @@
       copy.textContent = t.copied;
       setTimeout(() => { copy.textContent = t.copy; }, 1400);
     });
+
+    const form = $("#spTxForm");
+    if (form) {
+      const txInput = $("#spTxid"), contact = $("#spContact"), note = $("#spNote");
+      const err = $("#spTxErr"), fail = $("#spTxFail"), send = $("#spTxSend");
+      if (keep) { txInput.value = keep.tx; contact.value = keep.ct; note.value = keep.nt; }
+
+      const orderText = () => [
+        "Order: " + (order.id || "-"),
+        "Plan: " + (order.planName || order.plan || "-"),
+        "Location: " + (order.city || order.location || "-"),
+        "OS: " + (order.os || "-"),
+        "Term: " + (order.termLabel || order.period || "-"),
+        "Amount: " + (amountText() || "-"),
+        "Network: " + current.name + " (" + current.network + ")",
+        "TxID: " + (txInput.value.trim() || "-"),
+        "Contact: " + (contact.value.trim() || "-"),
+        "Note: " + (note.value.trim() || "-")
+      ].join("\n");
+
+      const copyText = async (text) => {
+        try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          const ok = document.execCommand("copy");
+          ta.remove(); return ok;
+        } catch (e) { return false; }
+      };
+
+      const showFail = (msg) => {
+        fail.hidden = false;
+        fail.textContent = "";
+        const p = document.createElement("p");
+        p.textContent = msg; p.style.margin = "0";
+        fail.appendChild(p);
+        const row = document.createElement("div");
+        row.className = "sp-tx-btnrow";
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn"; b.textContent = t.tx.copy;
+        b.addEventListener("click", async () => {
+          const ok = await copyText(orderText());
+          b.textContent = ok ? t.tx.copied : t.tx.copy;
+          setTimeout(() => { b.textContent = t.tx.copy; }, 1600);
+        });
+        row.appendChild(b);
+        const tg = tgLink();
+        if (tg) {
+          const a = document.createElement("a");
+          a.className = "btn btn-primary"; a.target = "_blank"; a.rel = "noopener";
+          a.href = tg + "?text=" + encodeURIComponent(orderText());
+          a.textContent = t.tx.tg;
+          row.appendChild(a);
+        }
+        fail.appendChild(row);
+      };
+
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        err.hidden = true; fail.hidden = true;
+        const v = txInput.value.trim();
+        const eth = /ERC20|BEP20/.test(current.id);
+        const shape = eth ? /^0x[0-9a-fA-F]{64}$/ : /^[0-9a-fA-F]{64}$/;
+        if (!v) {
+          err.textContent = t.tx.errEmpty; err.hidden = false; txInput.focus(); return;
+        }
+        if (!shape.test(v)) {
+          err.textContent = t.tx.errShape(eth ? "0x + " + t.tx.hintHex : t.tx.hintHex);
+          err.hidden = false; txInput.focus(); return;
+        }
+        const to = String(wallets.email || "").trim();
+        if (!to) { showFail(t.tx.failNoChannel); return; }
+        const label = send.textContent;
+        send.disabled = true;
+        send.textContent = t.tx.sending;
+        const fd = new FormData();
+        fd.append("_subject", "txid " + (order.id || "") + " " + (amountText() || ""));
+        fd.append("_template", "table");
+        fd.append("_captcha", "false");
+        fd.append("_honey", "");
+        ["Order ref", "Plan", "Location", "OS", "Term", "Amount", "Network"].forEach((k) => {
+          const el = form.querySelector('input[name="' + k + '"]');
+          fd.append(k, el ? el.value : "");
+        });
+        fd.append("TxID", v);
+        fd.append("Contact", contact.value.trim());
+        fd.append("Note", note.value.trim());
+        try {
+          const r = await fetch("https://formsubmit.co/ajax/" + encodeURIComponent(to), { method: "POST", body: fd });
+          if (!r.ok) throw new Error("http " + r.status);
+          const j = await r.json().catch(() => ({}));
+          if (j && String(j.success) === "false") throw new Error("rejected");
+          location.href = base + "/pay/thanks/?o=" + encodeURIComponent(order.id || "") +
+            "&net=" + encodeURIComponent(current.id) + "&tx=" + encodeURIComponent(v);
+          return;
+        } catch (e) {
+          showFail(t.tx.fail);
+        } finally {
+          send.disabled = false;
+          send.textContent = label;
+        }
+      });
+    }
 
     if (order && order.due && !ratesLoaded && !ratesPending) {
       ratesPending = true;
