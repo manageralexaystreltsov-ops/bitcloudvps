@@ -2,8 +2,8 @@
   "wallets": {
     "BTC": "bc1q...",
     "USDT-TRC20": "T...",
-    "ETH": "0x...",
-    "DEFAULT": "0x..."
+    "USDT-BEP20": "0x...",
+    "USDT-ERC20": "0x..."
   },
   "auto_pay": true
 }

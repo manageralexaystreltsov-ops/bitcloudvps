@@ -26,6 +26,12 @@ def load_config():
 
 CFG = load_config()
 WALLETS = {str(k).upper(): str(v) for k, v in (CFG.get("wallets") or {}).items() if v}
+
+
+def wallet_for(coin):
+    return WALLETS.get(str(coin or "").upper()) or WALLETS.get("DEFAULT") or ""
+
+
 AUTO_PAY = os.environ.get("AUTO_PAY", str(CFG.get("auto_pay", True))).lower() not in (
     "0", "false", "no", "off")
 DEMO_TOKEN = "ac4d0ad3060d04b614b5bf5687aacb84"
@@ -62,12 +68,8 @@ PLANS = {
 ADDONS = {"premium_support": 14.5, "snapshots": 6.5, "extra_ipv4": 3.5, "private_vlan": 3.5,
           "backup_storage": 4.5, "panel_licence": 12.0, "remote_hands": 24.0}
 PERIOD_DISCOUNT = {1: 0.0, 3: 0.1, 12: 0.2}
-COINS = {"BTC": (8, 97000.0), "USDT-TRC20": (2, 1.0), "TRX": (2, 0.33), "XMR": (12, 165.0),
-         "USDT": (2, 1.0), "USDT-BEP20": (2, 1.0), "USDT-POLYGON": (2, 1.0),
-         "USDT-ARBITRUM": (2, 1.0), "USDT-OPTIMISM": (2, 1.0), "USDT-SPL": (2, 1.0),
-         "ETH": (6, 3500.0), "SOL": (4, 180.0), "LTC": (6, 90.0), "XRP": (4, 2.5),
-         "BNB": (6, 600.0), "DOGE": (4, 0.12), "DASH": (6, 40.0), "ADA": (6, 0.45),
-         "GRAM": (9, 3.0)}
+COINS = {"BTC": (8, 97000.0), "USDT-TRC20": (2, 1.0), "USDT-BEP20": (2, 1.0),
+         "USDT-ERC20": (2, 1.0)}
 LOCS = {"iceland", "netherlands", "romania", "switzerland", "brazil", "usa", "hong-kong",
         "shanghai", "tokyo", "latvia", "germany", "dallas", "mexico", "singapore", "dubai",
         "cape-town", "johannesburg", "almaty", "bangkok", "moscow", "saint-petersburg"}
@@ -794,6 +796,8 @@ class Handler(BaseHTTPRequestHandler):
         coin = str(data.get("coin") or "USDT-TRC20")
         if coin not in COINS:
             return self.error("bad_req", 400)
+        if not wallet_for(coin):
+            return self.error("bad_req", 400)
         qty = max(1, min(10, int(data.get("qty") or 1)))
         addons = [a for a in (data.get("addons") or []) if a in ADDONS]
         if kind in ("fund", "support"):
@@ -853,10 +857,9 @@ class Handler(BaseHTTPRequestHandler):
     def new_invoice(self, conn, account_id, order_id, kind, coin, usd, bonus,
                     location="", osname="", months=0, plan=""):
         code = "BCV-" + secrets.token_hex(4).upper()
-        prefix = {"BTC": "bc1q", "XMR": "4", "TRX": "T", "USDT-TRC20": "T", "GRAM": "UQ",
-                  "LTC": "ltc1q", "DOGE": "D", "DASH": "X", "SOL": "5", "ADA": "addr1"}.get(coin, "0x")
-        address = (WALLETS.get(coin) or WALLETS.get("DEFAULT")
-                   or prefix + secrets.token_hex(14))
+        address = wallet_for(coin)
+        if not address:
+            raise ValueError("no wallet for coin %s" % coin)
         return conn.execute(
             "INSERT INTO invoices(account_id,order_id,kind,coin,usd,code,status,address,created,"
             "crypto_amt,location,os,months,plan,bonus_usd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",

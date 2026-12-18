@@ -1,0 +1,9 @@
+{
+  "wallets": {
+    "BTC": "bc1qyg2v006t95892tgm9sxnprgj3hff77fmhsx5au",
+    "USDT-TRC20": "TC6peEzFgbUUwKbSrFeqvcawECpFA6iwzE",
+    "USDT-BEP20": "0xeD4a838A86DA391f9205B26e764673b330b83efF",
+    "USDT-ERC20": "0xeD4a838A86DA391f9205B26e764673b330b83efF"
+  },
+  "auto_pay": true
+}
