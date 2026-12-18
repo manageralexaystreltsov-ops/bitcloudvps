@@ -5,7 +5,7 @@ Serves the mirrored static site from site/ and emulates the /api/* endpoints
 the frontend calls, backed by SQLite. No real payments or VPS are involved:
 invoices settle on their own after a short delay and server commands succeed.
 """
-import hashlib, hmac, json, mimetypes, os, re, secrets, sqlite3, sys, time, uuid
+import hashlib, hmac, json, mimetypes, os, random, re, secrets, sqlite3, sys, time, uuid
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -30,9 +30,24 @@ AUTO_PAY = os.environ.get("AUTO_PAY", str(CFG.get("auto_pay", True))).lower() no
     "0", "false", "no", "off")
 DEMO_TOKEN = "ac4d0ad3060d04b614b5bf5687aacb84"
 DEMO_PASSWORD = "demo-password-123"
-FUND_MIN, FUND_MAX = 1.0, 5000.0
+FUND_MIN, FUND_MAX = 10.0, 5000.0
 FUND_PRESETS = [10, 20, 50, 100, 250, 500]
 FUND_BONUS = [{"pay": 100, "rate": 0.03}, {"pay": 500, "rate": 0.05}, {"pay": 1000, "rate": 0.08}]
+ACTIVATION_MIN = 20.0           # balance required before a server is deployed
+WITHDRAW_MIN = 50.0             # balance can be paid out only from this amount
+PRICE_INSTANT = 3.0             # deploy now, bypassing the activation balance
+PRICE_RELOCATE = 2.0
+PRICE_REINSTALL = 1.5
+PRICE_RECOVER = 5.0
+PRICE_BACKUP = 1.0
+RENEW_WINDOW = 7 * 86400        # auto-renew runs this long before expiry
+PROVISION_MIN = int(os.environ.get("PROVISION_MIN_S") or 180)
+PROVISION_MAX = int(os.environ.get("PROVISION_MAX_S") or 600)
+INSTANT_MIN = int(os.environ.get("INSTANT_MIN_S") or 20)
+INSTANT_MAX = int(os.environ.get("INSTANT_MAX_S") or 40)
+REINSTALL_DELAY = int(os.environ.get("REINSTALL_DELAY_S") or 120)
+OS_LIST = ["Ubuntu 24.04", "Ubuntu 22.04", "Debian 12", "Debian 13", "AlmaLinux 9",
+           "Rocky Linux 9", "Fedora 41", "Arch Linux", "Windows Server 2022", "FreeBSD 14"]
 
 # Catalog mirrors the nv-checkout block of /pay/ on the live site.
 PLANS = {
@@ -103,6 +118,13 @@ def init_db():
         """)
         ensure_column(c, "invoices", "tx_at", "INTEGER")
         ensure_column(c, "invoices", "paid_at", "INTEGER")
+        ensure_column(c, "servers", "root_pw", "TEXT")
+        ensure_column(c, "servers", "provision_at", "INTEGER")
+        ensure_column(c, "servers", "activated_at", "INTEGER")
+        ensure_column(c, "servers", "expires_at", "INTEGER")
+        ensure_column(c, "servers", "backup", "INTEGER DEFAULT 0")
+        ensure_column(c, "servers", "backup_until", "INTEGER")
+        ensure_column(c, "servers", "auto_renew", "INTEGER DEFAULT 1")
         if not c.execute("SELECT 1 FROM accounts WHERE token=?", (DEMO_TOKEN,)).fetchone():
             salt = secrets.token_hex(16)
             cur = c.execute("INSERT INTO accounts(email,salt,pw_hash,token,created) VALUES(?,?,?,?,?)",
@@ -115,10 +137,18 @@ def init_db():
                             (acc, "vps", "USDT-TRC20", 5.49, "BCV-DEMO0001", "paid",
                              "demo-tx-" + secrets.token_hex(8), now - 86400, "5.49", "netherlands",
                              "Ubuntu 24.04", 1, "nano", 0.0, now - 86000)).lastrowid
-            c.execute("INSERT INTO servers(account_id,order_id,plan,label,loc,os,status,power_state,ip,created) "
-                      "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            c.execute("INSERT INTO servers(account_id,order_id,plan,label,loc,os,status,power_state,ip,created,"
+                      "root_pw,activated_at,expires_at,auto_renew) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (acc, inv, "nano", "Nano", "netherlands", "Ubuntu 24.04", "active", "on",
-                       "185.104.184.27", now - 86000))
+                       "185.104.184.27", now - 86000, "BcvdemoRoot2024", now - 86000,
+                       now + 29 * 86400, 1))
+        demo = c.execute("SELECT * FROM accounts WHERE token=?", (DEMO_TOKEN,)).fetchone()
+        if demo:
+            if not demo["balance_cents"]:
+                c.execute("UPDATE accounts SET balance_cents=? WHERE id=?", (1200, demo["id"]))
+            c.execute("UPDATE servers SET activated_at=?, expires_at=? WHERE account_id=? AND "
+                      "status='active' AND (expires_at IS NULL OR expires_at=0)",
+                      (int(time.time()) - 11 * 86400, int(time.time()) + 18 * 86400, demo["id"]))
 
 
 def hash_pw(password, salt):
@@ -127,9 +157,15 @@ def hash_pw(password, salt):
 
 def account_json(row):
     bal = (row["balance_cents"] or 0) / 100.0
+    funded = bal + 1e-9 >= ACTIVATION_MIN
     return {"email": row["email"] or "", "balance_usd": bal,
-            "support_ok": True, "support_deposit": 0,
-            "ticket_ok": True, "fund_min": FUND_MIN, "fund_max": FUND_MAX,
+            "support_ok": funded, "support_deposit": ACTIVATION_MIN,
+            "ticket_ok": funded, "activation_min": ACTIVATION_MIN,
+            "withdraw_min": WITHDRAW_MIN,
+            "prices": {"instant": PRICE_INSTANT, "relocate": PRICE_RELOCATE,
+                       "reinstall": PRICE_REINSTALL, "recover": PRICE_RECOVER,
+                       "backup": PRICE_BACKUP},
+            "fund_min": FUND_MIN, "fund_max": FUND_MAX,
             "fund_presets": FUND_PRESETS, "fund_bonus_tiers": FUND_BONUS,
             "token_account": bool(row["token"]), "wallet": row["wallet"] or ""}
 
@@ -157,12 +193,41 @@ def server_root_pw(sid):
     return "Bcv" + hashlib.sha256(("bitcloud-root:%s" % sid).encode()).hexdigest()[:12]
 
 
-def server_json(row):
+def server_json(row, now=None):
+    now = now or int(time.time())
+    status = row["status"] or ""
+    live = status == "active"
+    eta = 0
+    if row["provision_at"] and status == "provisioning":
+        eta = max(0, int(row["provision_at"]) - now)
+    reason = {"pending_payment": "balance", "provisioning": "deploy"}.get(status, "")
     return {"id": row["id"], "order_id": row["order_id"], "plan": row["plan"],
             "label": row["label"] or row["plan"], "loc": row["loc"], "os": row["os"],
-            "status": row["status"], "power_state": row["power_state"] or "on",
-            "ip": row["ip"] or "", "ssh_user": "root", "ssh_port": 22,
-            "root_pw": server_root_pw(row["id"]), "created": row["created"]}
+            "status": status, "power_state": row["power_state"] or "on",
+            "ip": (row["ip"] or "") if live else "", "ssh_user": "root", "ssh_port": 22,
+            "root_pw": (row["root_pw"] or server_root_pw(row["id"])) if live else "",
+            "created": row["created"], "activated_at": row["activated_at"] or 0,
+            "expires_at": row["expires_at"] or 0, "activate_in": eta,
+            "pending_reason": reason, "backup": bool(row["backup"]),
+            "backup_until": row["backup_until"] or 0,
+            "auto_renew": bool(row["auto_renew"])}
+
+
+def plan_price_cents(plan_id):
+    for catalog in PLANS.values():
+        if plan_id in catalog:
+            return int(round(catalog[plan_id][1] * 100))
+    return int(round(PLANS["vps"]["nano"][1] * 100))
+
+
+def start_provision(conn, srv, now, lo, hi):
+    """Queue a deploy: access stays hidden until provision_at passes."""
+    delay = random.randint(min(lo, hi), max(lo, hi))
+    ip = srv["ip"] or (IP_POOL.get(srv["loc"], "185.104.187.") + str(10 + srv["id"] % 200))
+    conn.execute("UPDATE servers SET status='provisioning', provision_at=?, ip=?, root_pw=?, "
+                 "power_state='off' WHERE id=?",
+                 (now + delay, ip, srv["root_pw"] or server_root_pw(srv["id"]), srv["id"]))
+    return now + delay
 
 
 def ticket_json(row):
@@ -171,7 +236,7 @@ def ticket_json(row):
 
 
 def advance(conn):
-    """Settle simulated invoices and commands as time passes."""
+    """Settle simulated invoices, deployments and commands as time passes."""
     now = int(time.time())
     for inv in conn.execute("SELECT * FROM invoices WHERE status IN ('pending','processing')").fetchall():
         if inv["status"] == "pending":
@@ -179,19 +244,52 @@ def advance(conn):
                 conn.execute("UPDATE invoices SET txid=?, status='processing', tx_at=? WHERE id=?",
                              ("demo-tx-" + secrets.token_hex(8), now, inv["id"]))
             continue
-        if now - (inv["tx_at"] or now) >= 10:
-            conn.execute("UPDATE invoices SET status='paid', paid_at=? WHERE id=?", (now, inv["id"]))
-            if inv["kind"] in ("fund", "support"):
-                cents = int(round(inv["usd"] * 100))
-                conn.execute("UPDATE accounts SET balance_cents=balance_cents+? WHERE id=?",
-                             (cents, inv["account_id"]))
-            elif inv["order_id"]:
-                conn.execute("UPDATE servers SET status='active', power_state='on' WHERE order_id=?",
-                             (inv["id"],))
-    for srv in conn.execute("SELECT s.id, i.paid_at FROM servers s JOIN invoices i ON i.order_id=s.id "
-                            "WHERE s.status='provisioning'").fetchall():
-        if srv["paid_at"] and now - srv["paid_at"] >= 15:
-            conn.execute("UPDATE servers SET status='active' WHERE id=?", (srv["id"],))
+        if now - (inv["tx_at"] or now) < 10:
+            continue
+        conn.execute("UPDATE invoices SET status='paid', paid_at=? WHERE id=?", (now, inv["id"]))
+        kind = inv["kind"] or "vps"
+        if kind in ("fund", "support"):
+            cents = int(round(inv["usd"] * 100))
+            conn.execute("UPDATE accounts SET balance_cents=balance_cents+? WHERE id=?",
+                         (cents, inv["account_id"]))
+            acc = conn.execute("SELECT * FROM accounts WHERE id=?", (inv["account_id"],)).fetchone()
+            if (acc["balance_cents"] or 0) >= int(ACTIVATION_MIN * 100):
+                for srv in conn.execute("SELECT * FROM servers WHERE account_id=? AND "
+                                        "status='pending_payment'", (inv["account_id"],)).fetchall():
+                    start_provision(conn, srv, now, PROVISION_MIN, PROVISION_MAX)
+        elif kind == "instant":
+            srv = conn.execute("SELECT * FROM servers WHERE id=? AND account_id=?",
+                               (inv["order_id"], inv["account_id"])).fetchone()
+            if srv and srv["status"] in ("pending_payment", "provisioning"):
+                start_provision(conn, srv, now, INSTANT_MIN, INSTANT_MAX)
+        else:
+            acc = conn.execute("SELECT * FROM accounts WHERE id=?", (inv["account_id"],)).fetchone()
+            funded = (acc["balance_cents"] or 0) >= int(ACTIVATION_MIN * 100)
+            for srv in conn.execute("SELECT * FROM servers WHERE order_id=? AND "
+                                    "status='pending_payment'", (inv["id"],)).fetchall():
+                if funded:
+                    start_provision(conn, srv, now, PROVISION_MIN, PROVISION_MAX)
+    for srv in conn.execute("SELECT * FROM servers WHERE status='provisioning'").fetchall():
+        if not srv["provision_at"] or now < srv["provision_at"]:
+            continue
+        expires = srv["expires_at"] or 0
+        if not srv["activated_at"]:
+            inv = conn.execute("SELECT * FROM invoices WHERE id=?", (srv["order_id"],)).fetchone()
+            months = (inv["months"] if inv and inv["months"] else 1)
+            expires = now + months * 30 * 86400
+        conn.execute("UPDATE servers SET status='active', power_state='on', activated_at=?, "
+                     "expires_at=? WHERE id=?",
+                     (srv["activated_at"] or now, expires, srv["id"]))
+    for srv in conn.execute("SELECT * FROM servers WHERE status='active' AND auto_renew=1 AND "
+                            "expires_at>0 AND expires_at-? <= ?", (now, RENEW_WINDOW)).fetchall():
+        price = plan_price_cents(srv["plan"])
+        acc = conn.execute("SELECT * FROM accounts WHERE id=?", (srv["account_id"],)).fetchone()
+        if not acc or (acc["balance_cents"] or 0) < price:
+            continue
+        conn.execute("UPDATE accounts SET balance_cents=balance_cents-? WHERE id=?",
+                     (price, acc["id"]))
+        conn.execute("UPDATE servers SET expires_at=? WHERE id=?",
+                     (max(srv["expires_at"], now) + 30 * 86400, srv["id"]))
     for cmd in conn.execute("SELECT * FROM commands WHERE status='queued'").fetchall():
         if now - cmd["created"] >= 2:
             conn.execute("UPDATE commands SET status='succeeded' WHERE id=?", (cmd["id"],))
@@ -438,6 +536,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = str(data.get("body") or "").strip()[:4000]
                 if not subject or not body:
                     return self.error("fields", 400)
+                if (row["balance_cents"] or 0) < int(ACTIVATION_MIN * 100):
+                    return self.send_json({"error": "balance_low", "need": ACTIVATION_MIN}, 402)
                 conn.execute("INSERT INTO tickets(account_id,subject,body,status,created) VALUES(?,?,?,?,?)",
                              (row["id"], subject, body, "open", int(time.time())))
                 return self.send_json({"ok": True})
@@ -445,6 +545,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.error("auth", 401)
             if path == "/api/orders":
                 return self.api_orders(conn, row, data)
+            if path == "/api/server/activate":
+                return self.api_activate(conn, row, data)
+            if path == "/api/server/instant":
+                return self.api_instant(conn, row, data)
+            if path == "/api/server/addon":
+                return self.api_addon(conn, row, data)
+            if path == "/api/withdraw":
+                return self.api_withdraw(conn, row, data)
             if path == "/api/pay/status":
                 return self.api_pay_status(conn, row, data)
             if path == "/api/pay/tx":
@@ -521,6 +629,124 @@ class Handler(BaseHTTPRequestHandler):
             acc = conn.execute("SELECT * FROM accounts WHERE id=?", (cur.lastrowid,)).fetchone()
         conn.execute("DELETE FROM nonces WHERE address=?", (address,))
         return self.send_json(account_json(acc), cookie=self.make_session(conn, acc["id"]))
+
+    def api_activate(self, conn, acc, data):
+        try:
+            server_id = int(data.get("server_id") or 0)
+        except (TypeError, ValueError):
+            return self.error("bad_req", 400)
+        srv = conn.execute("SELECT * FROM servers WHERE id=? AND account_id=?",
+                           (server_id, acc["id"])).fetchone()
+        if not srv:
+            return self.error("not_found", 404)
+        if srv["status"] == "active":
+            return self.send_json({"ok": True, "server": server_json(srv)})
+        inv = conn.execute("SELECT * FROM invoices WHERE id=?", (srv["order_id"],)).fetchone()
+        if not inv or inv["status"] != "paid":
+            return self.send_json({"error": "unpaid"}, 402)
+        if (acc["balance_cents"] or 0) < int(ACTIVATION_MIN * 100):
+            return self.send_json({"error": "balance_low", "need": ACTIVATION_MIN}, 402)
+        start_provision(conn, srv, int(time.time()), PROVISION_MIN, PROVISION_MAX)
+        srv = conn.execute("SELECT * FROM servers WHERE id=?", (server_id,)).fetchone()
+        return self.send_json({"ok": True, "server": server_json(srv)})
+
+    def api_instant(self, conn, acc, data):
+        try:
+            server_id = int(data.get("server_id") or 0)
+        except (TypeError, ValueError):
+            return self.error("bad_req", 400)
+        coin = str(data.get("coin") or "USDT-TRC20")
+        if coin not in COINS:
+            return self.error("bad_req", 400)
+        srv = conn.execute("SELECT * FROM servers WHERE id=? AND account_id=?",
+                           (server_id, acc["id"])).fetchone()
+        if not srv:
+            return self.error("not_found", 404)
+        if srv["status"] == "active":
+            return self.error("already_active", 400)
+        inv_id = self.new_invoice(conn, acc["id"], server_id, "instant", coin, PRICE_INSTANT, 0.0,
+                                  location=srv["loc"], osname=srv["os"], months=1, plan=srv["plan"])
+        row = conn.execute("SELECT * FROM invoices WHERE id=?", (inv_id,)).fetchone()
+        return self.send_json({"invoice_id": inv_id, "invoice_code": row["code"],
+                               "crypto_amt": row["crypto_amt"], "address": row["address"],
+                               "invoice": invoice_json(row)})
+
+    def api_addon(self, conn, acc, data):
+        addon = str(data.get("addon") or "")
+        if addon not in ("instant", "relocate", "reinstall", "backup", "auto_renew", "recover"):
+            return self.error("bad_req", 400)
+        now = int(time.time())
+        bal = acc["balance_cents"] or 0
+        if addon == "recover":
+            if bal < int(PRICE_RECOVER * 100):
+                return self.send_json({"error": "balance_low", "need": PRICE_RECOVER}, 402)
+            token = secrets.token_hex(16)
+            conn.execute("UPDATE accounts SET balance_cents=balance_cents-?, token=? WHERE id=?",
+                         (int(PRICE_RECOVER * 100), token, acc["id"]))
+            return self.send_json({"ok": True, "account_token": token,
+                                   "balance_usd": round((bal - PRICE_RECOVER * 100) / 100.0, 2)})
+        try:
+            server_id = int(data.get("server_id") or 0)
+        except (TypeError, ValueError):
+            return self.error("bad_req", 400)
+        srv = conn.execute("SELECT * FROM servers WHERE id=? AND account_id=?",
+                           (server_id, acc["id"])).fetchone()
+        if not srv:
+            return self.error("not_found", 404)
+        if addon == "auto_renew":
+            conn.execute("UPDATE servers SET auto_renew=? WHERE id=?",
+                         (0 if srv["auto_renew"] else 1, server_id))
+            srv = conn.execute("SELECT * FROM servers WHERE id=?", (server_id,)).fetchone()
+            return self.send_json({"ok": True, "server": server_json(srv)})
+        if srv["status"] != "active":
+            return self.send_json({"error": "not_active"}, 400)
+        price = {"relocate": PRICE_RELOCATE, "reinstall": PRICE_REINSTALL,
+                 "backup": PRICE_BACKUP}.get(addon, 0.0)
+        cents = int(round(price * 100))
+        if bal < cents:
+            return self.send_json({"error": "balance_low", "need": price}, 402)
+        if addon == "relocate":
+            loc = str(data.get("loc") or "")
+            if loc not in LOCS:
+                return self.error("catalog", 400)
+            ip = IP_POOL.get(loc, "185.104.187.") + str(10 + (srv["id"] * 3 + now) % 200)
+            conn.execute("UPDATE accounts SET balance_cents=balance_cents-? WHERE id=?", (cents, acc["id"]))
+            conn.execute("UPDATE servers SET loc=?, ip=? WHERE id=?", (loc, ip, server_id))
+        elif addon == "reinstall":
+            osname = str(data.get("os") or "").strip()[:60]
+            if not osname:
+                osname = srv["os"]
+            conn.execute("UPDATE accounts SET balance_cents=balance_cents-? WHERE id=?", (cents, acc["id"]))
+            conn.execute("UPDATE servers SET os=?, status='provisioning', power_state='off', "
+                         "provision_at=? WHERE id=?", (osname, now + REINSTALL_DELAY, server_id))
+        else:
+            base = max(now, srv["backup_until"] or 0, srv["expires_at"] or 0)
+            conn.execute("UPDATE accounts SET balance_cents=balance_cents-? WHERE id=?", (cents, acc["id"]))
+            conn.execute("UPDATE servers SET backup=1, backup_until=? WHERE id=?",
+                         (base + 30 * 86400, server_id))
+        srv = conn.execute("SELECT * FROM servers WHERE id=?", (server_id,)).fetchone()
+        return self.send_json({"ok": True, "server": server_json(srv),
+                               "balance_usd": round((bal - cents) / 100.0, 2)})
+
+    def api_withdraw(self, conn, acc, data):
+        try:
+            amount = round(float(data.get("amount") or 0), 2)
+        except (TypeError, ValueError):
+            return self.error("bad_req", 400)
+        address = str(data.get("address") or "").strip()[:160]
+        if not address:
+            return self.error("fields", 400)
+        if amount < WITHDRAW_MIN:
+            return self.send_json({"error": "withdraw_min", "need": WITHDRAW_MIN}, 402)
+        bal = acc["balance_cents"] or 0
+        if int(round(amount * 100)) > bal:
+            return self.send_json({"error": "balance_low", "need": round(bal / 100.0, 2)}, 402)
+        conn.execute("UPDATE accounts SET balance_cents=balance_cents-? WHERE id=?",
+                     (int(round(amount * 100)), acc["id"]))
+        conn.execute("INSERT INTO tickets(account_id,subject,body,status,created) VALUES(?,?,?,?,?)",
+                     (acc["id"], "Withdrawal request",
+                      "Amount: $%.2f\nAddress: %s" % (amount, address), "open", int(time.time())))
+        return self.send_json({"ok": True, "balance_usd": round((bal - amount * 100) / 100.0, 2)})
 
     def api_orders(self, conn, acc, data):
         kind = str(data.get("kind") or "vps")
@@ -658,6 +884,16 @@ class Handler(BaseHTTPRequestHandler):
                            (server_id, acc["id"])).fetchone()
         if not srv:
             return self.error("not_found", 404)
+        if kind == "reinstall":
+            if srv["status"] != "active":
+                return self.send_json({"error": "not_active"}, 400)
+            cents = int(round(PRICE_REINSTALL * 100))
+            if (acc["balance_cents"] or 0) < cents:
+                return self.send_json({"error": "balance_low", "need": PRICE_REINSTALL}, 402)
+            conn.execute("UPDATE accounts SET balance_cents=balance_cents-? WHERE id=?",
+                         (cents, acc["id"]))
+            conn.execute("UPDATE servers SET status='provisioning', power_state='off', provision_at=? "
+                         "WHERE id=?", (int(time.time()) + REINSTALL_DELAY, server_id))
         public_id = uuid.uuid4().hex
         conn.execute("INSERT INTO commands(public_id,account_id,server_id,kind,params,status,created) "
                      "VALUES(?,?,?,?,?,?,?)",

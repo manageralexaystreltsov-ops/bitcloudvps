@@ -15,7 +15,7 @@ function plan(){const p=plansFor(state.kind).find((x)=>x.id===state.plan)||null;
 function period(){return cfg.periods.find((p)=>p.months===state.period)||null;}
 function loc(){return cfg.locs.find((l)=>l.slug===state.location)||null;}
 function addonsFor(){return(cfg.addons&&cfg.addons[state.kind])||[];}
-function money(n){return"$"+Number(n).toFixed(2);}
+function money(n){const v=Number(n)||0;if(window.NVKZT&&window.NVKZT.on)return window.NVKZT.fmt(v);return"$"+v.toFixed(2);}
 function quote(){const p=plan();const t=period();if(!p||!t)return{sub:0,off:0,due:0,monthly:0,discount:0,months:1,addonLines:[],addonDue:0,qty:1};const qty=Math.max(1,Math.min(10,state.qty|0));const subBase=p.price*t.months;let offBase=+(subBase*t.discount).toFixed(2);let dueBase=+(subBase-offBase).toFixed(2);if(t.months===12&&p.annual){dueBase=+Number(p.annual).toFixed(2);offBase=+(subBase-dueBase).toFixed(2);}
 const addonLines=[];let addonDue=0;for(const a of addonsFor()){if(!state.addons.includes(a.id))continue;const line=a.once?+Number(a.price).toFixed(2):+((a.price*t.months)*(1-t.discount)).toFixed(2);addonDue+=line;addonLines.push({id:a.id,due:line,once:!!a.once});}
 addonDue=+addonDue.toFixed(2);dueBase=+(dueBase+addonDue).toFixed(2);const sub=+(subBase*qty).toFixed(2);const off=+(offBase*qty).toFixed(2);const due=+(dueBase*qty).toFixed(2);const addonDueT=+(addonDue*qty).toFixed(2);for(const l of addonLines)l.due=+(l.due*qty).toFixed(2);return{sub,off,due,monthly:p.price,discount:t.discount,months:t.months,addonLines,addonDue:addonDueT,qty};}
@@ -142,7 +142,7 @@ function summaryHtml(){const p=plan();const t=period();const l=loc();const qte=q
       ${osBox}
       ${accessBox}
       <div class="sum-totals">
-        <div class="line"><span class="muted">${esc(tr("plan_unit"))}</span><b>${p ? money(p.price) : "$0.00"}</b></div>
+        <div class="line"><span class="muted">${esc(tr("plan_unit"))}</span><b>${p ? money(p.price) : money(0)}</b></div>
         <div class="line"><span class="muted">${esc(tr("term"))}</span><b>${termLbl}</b></div>
         ${save}
         ${addonRows}

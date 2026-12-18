@@ -3,7 +3,7 @@ catch{return{};}}
 try{const pageLang=document.documentElement.getAttribute("lang");if(pageLang&&pageLang!=="en")localStorage.setItem("nv_lang",pageLang);}catch{}
 const I18N=readJson("nv-i18n");window.NV_WEB3=readJson("nv-web3");function tr(k,vars){let s=I18N[k]||k;if(vars)Object.keys(vars).forEach((n)=>{s=s.split("{"+n+"}").join(String(vars[n]));});return s;}
 let meCache=null;function apiUrl(path){return"/api"+path;}
-function mapErr(code){const m={exists:"exists",unknown:"unknown",email:"pw_email",password:"pw_len",auth:"unknown",slow:"slow",catalog:"pick",deposit:"support_need",fields:"need",bad:"bad_req","bad json":"bad_req",};return tr(m[code]||code);}
+function mapErr(code){const m={exists:"exists",unknown:"unknown",email:"pw_email",password:"pw_len",auth:"unknown",slow:"slow",catalog:"pick",deposit:"support_need",fields:"need",bad:"bad_req","bad json":"bad_req",balance_low:"err_balance",withdraw_min:"withdraw_min",unpaid:"err_unpaid",not_active:"err_not_active",already_active:"err_already_active",};return tr(m[code]||code);}
 const PW_MIN=12;const TOKEN_STORE="nv_account_token";const ACCOUNT_STORE="nv_account_cache";function cachedAccount(){try{const j=JSON.parse(localStorage.getItem(ACCOUNT_STORE)||"null");return j&&Object.keys(j).length?j:null;}catch{return null;}}
 function storeAccount(me){try{if(me&&Object.keys(me).length)localStorage.setItem(ACCOUNT_STORE,JSON.stringify(me));else localStorage.removeItem(ACCOUNT_STORE);}catch{}}
 function saveAccountToken(raw){const t=String(raw||"").trim();if(t.length!==32)return;try{localStorage.setItem(TOKEN_STORE,t);}catch{}}

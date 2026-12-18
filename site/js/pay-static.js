@@ -45,14 +45,14 @@
       return n + " " + word;
     },
     regTitle: "Как проходит оплата",
-    p1: "Цена на витрине окончательная. Никаких минимальных депозитов и порогов: платите ровно стоимость тарифа, держать деньги на балансе не нужно.",
-    p2: "Переведите точную сумму на адрес выбранной сети. USDT в TRC-20, BEP-20 или ERC-20 зачисляется за 1–3 минуты, Bitcoin — за 10–60 минут.",
-    p3: "После подтверждения сервер выдаётся сразу: IP, логин root и пароль появляются в кабинете. Если доступа нет через час — напишите в поддержку, тикет принимается при любом балансе.",
-    p4: "Неоплаченный счёт просто истекает и ничего не списывает. Ошиблись суммой — доплатите разницу; ошиблись сетью — пришлите txid в поддержку.",
+    p1: "Цена тарифа — первый платёж. Сервер создаётся сразу, но доступ (IP, root, пароль) открывается при балансе $20: если не хватает, доплатите разницу одним пополнением.",
+    p2: "Активация не мгновенная: развёртывание занимает 3–10 минут. Статус виден в кабинете, кнопка «Обновить статус» перечитывает его.",
+    p3: "Тикеты принимаются при балансе от $20. Деньги на балансе не сгорают: их можно потратить на продление и услуги, вывод — от $50.",
+    p4: "Допродажи в кабинете: мгновенная активация $3, смена локации $2, переустановка ОС $1.50, бэкап $1/мес, восстановление токена $5. Автопродление списывается с баланса за 7 дней до конца срока.",
     email: "Почта для документов:",
     note: "Оплата идёт напрямую на кошелёк. Страница не создаёт счёт: подтверждение — по хешу транзакции.",
     heroTitle: "Оплата",
-    heroLead: "Переведите точную сумму на кошелёк. Сервер выдаётся сразу после подтверждения сети.",
+    heroLead: "Переведите точную сумму на кошелёк. Активация — при балансе $20, развёртывание занимает 3–10 минут.",
     step1: "Конфигурация"
   } : {
     order: "Order",
@@ -81,14 +81,14 @@
     s4: (c) => "We check " + c + " and hand over access.",
     conf: (n) => n + " confirmations",
     regTitle: "How payment works",
-    p1: "The price on the site is final. No minimum deposits and no thresholds: pay exactly the plan price, there is no balance to top up.",
-    p2: "Send the exact amount to the address of the chosen network. USDT on TRC-20, BEP-20 or ERC-20 arrives in 1–3 minutes, Bitcoin in 10–60 minutes.",
-    p3: "Once confirmed, the server is issued right away: IP, root login and password appear in the panel. If access is missing after an hour, open a ticket — support is free at any balance.",
-    p4: "An unpaid invoice simply expires and charges nothing. Sent the wrong amount — pay the difference; used the wrong network — send the txid to support.",
+    p1: "The plan price is the first payment. The server is created right away, but access (IP, root, password) opens once your balance reaches $20 — top up the difference in one payment if needed.",
+    p2: "Activation is not instant: deployment takes 3–10 minutes. The status shows in the panel and Refresh status re-reads it.",
+    p3: "Tickets are accepted with a balance of $20 or more. Balance never expires: spend it on renewals and services; withdrawal starts at $50.",
+    p4: "Services in the panel: instant activation $3, location change $2, OS reinstall $1.50, backup $1/mo, token recovery $5. Auto-renew charges the balance 7 days before the term ends.",
     email: "Paperwork:",
     note: "Payment goes straight to the wallet. This page creates no invoice: confirmation is by transaction hash.",
     heroTitle: "Payment",
-    heroLead: "Send the exact amount to the wallet. The server is issued right after network confirmation.",
+    heroLead: "Send the exact amount to the wallet. Activation requires a $20 balance; deployment takes 3–10 minutes.",
     step1: "Configuration"
   };
 

@@ -13,7 +13,7 @@ el.textContent=String(message||"");el.hidden=false;}
 function sectionFromSearch(){return new URLSearchParams(location.search).get("section")||"home";}
 function sectionFromHref(href){try{return new URL(href,location.href).searchParams.get("section")||"home";}catch{return"home";}}
 function sectionUrl(section){return section==="home"?"./":`./?section=${encodeURIComponent(section)}`;}
-function statusLabel(s){if(s==="pending_payment")return tr("unpaid");if(s==="pending")return tr("unpaid");if(s==="processing")return tr("wait_process");if(s==="provisioning")return tr("provisioning");if(s==="active"||s==="paid")return tr("active");if(s==="cancelled"||s==="payment_error"||s==="failed")return tr("cancelled");if(s==="open")return tr("tix_open");return s||"";}
+function statusLabel(s){if(s==="pending_payment")return tr("act_pending");if(s==="pending")return tr("unpaid");if(s==="processing")return tr("wait_process");if(s==="provisioning")return tr("provisioning");if(s==="active"||s==="paid")return tr("active");if(s==="cancelled"||s==="payment_error"||s==="failed")return tr("cancelled");if(s==="open")return tr("tix_open");return s||"";}
 function isPendingInv(i){return i&&(i.status==="pending"||i.status==="processing");}
 function isReceivedInv(i){return!!(i&&i.txid);}
 function isWaitingInv(i){return isPendingInv(i)||isReceivedInv(i);}
@@ -102,11 +102,11 @@ const body=document.querySelector(".panel-body");if(!body){currentSection=sectio
 switching=true;if(animate&&SWITCH_MS>0){body.classList.remove("is-enter");body.classList.add("is-out");await new Promise((r)=>setTimeout(r,SWITCH_MS));}
 currentSection=section;try{history.replaceState({panelSection:section},"",sectionUrl(section));}catch{}
 setNavActive(section);const{servers,tickets,invoices}=panelData;body.innerHTML=sectionBody(section,acc,servers,invoices,tickets);body.classList.remove("is-out");if(animate&&SWITCH_MS>0){body.classList.add("is-enter");window.setTimeout(()=>body.classList.remove("is-enter"),720);}
-bindPanel(section,invoices);switching=false;}
+bindPanel(section,invoices);scheduleAuto(servers);switching=false;}
 function bindPanelNav(){const nav=document.querySelector(".panel-nav");if(!nav||nav.dataset.bound)return;nav.dataset.bound="1";nav.addEventListener("click",(ev)=>{const a=ev.target.closest("a[data-panel-section]");if(!a)return;ev.preventDefault();ev.stopPropagation();const section=a.getAttribute("data-panel-section")||"home";switchSection(section);},true);}
 async function paint(){const acc=window.NV.account();const app=document.getElementById("panelApp");if(!app)return;if(!acc){paintNeed();return;}
 try{await loadPanelData();}catch{app.innerHTML=`<div class="card"><h2>${tr("panel_need")}</h2><p>${tr("auth_ready")}</p></div>`;return;}
-const section=currentSection||sectionFromSearch();currentSection=section;const{servers,tickets,invoices}=panelData;app.innerHTML=navHtml(section)+`<div class="panel-body">${sectionBody(section, acc, servers, invoices, tickets)}</div>`;bindPanel(section,invoices);bindPanelNav();window.addEventListener("popstate",()=>{const next=sectionFromSearch();if(next!==currentSection)switchSection(next);});}
+const section=currentSection||sectionFromSearch();currentSection=section;const{servers,tickets,invoices}=panelData;app.innerHTML=navHtml(section)+`<div class="panel-body">${sectionBody(section, acc, servers, invoices, tickets)}</div>`;bindPanel(section,invoices);bindPanelNav();scheduleAuto(servers);window.addEventListener("popstate",()=>{const next=sectionFromSearch();if(next!==currentSection)switchSection(next);});}
 function accountCardHtml(acc){if(!acc.token_account){return`<p class="panel-email">${esc(acc.email)}</p>`;}
 const tok=(window.NV&&window.NV.storedAccountToken)?window.NV.storedAccountToken():"";return`<p class="panel-email">${esc(tr("anon_account"))}</p>
       <div class="tok-row">
@@ -149,32 +149,46 @@ function homeHtml(acc,servers,invoices,tickets){const pending=invoices.filter(is
         <div class="server-list">${list}</div>
       </div>
     </div>`;}
-function invForServer(s,invoices){return(invoices||[]).find((i)=>String(i.order_id)===String(s.order_id));}
+function invForServer(s,invoices){return(invoices||[]).find((i)=>i.kind!=="instant"&&i.kind!=="fund"&&i.kind!=="support"&&(String(i.order_id)===String(s.id)||String(i.id)===String(s.order_id)));}
 function isLive(s){return s&&s.status==="active";}
-function serverLi(s,invoices){const live=isLive(s);const unpaid=s.status==="pending_payment";const prov=s.status==="provisioning";const payErr=s.status==="cancelled"||s.status==="payment_error"||s.status==="failed";const fl=LOC_FLAG[s.loc]||"is";const inv=invForServer(s,invoices);let body="";if(live){const powerKind=s.power_state==="off"?"power_on":"power_off";const powerLabel=s.power_state==="off"?tr("mgr_power_on"):tr("mgr_power_off");const ssh=s.ip?`<div class="server-access">
+function serverLi(s,invoices){const live=isLive(s);const unpaid=s.status==="pending_payment";const prov=s.status==="provisioning";const payErr=s.status==="cancelled"||s.status==="payment_error"||s.status==="failed";const fl=LOC_FLAG[s.loc]||"is";const inv=invForServer(s,invoices);const acc=window.NV.account()||{};const prices=acc.prices||{};const need=Number(acc.activation_min||20);const paidInv=!!(inv&&inv.status==="paid");let body="";if(live){const powerKind=s.power_state==="off"?"power_on":"power_off";const powerLabel=s.power_state==="off"?tr("mgr_power_on"):tr("mgr_power_off");const ssh=s.ip?`<div class="server-access">
         <p><span class="faint">${esc(tr("srv_ssh"))}</span> <code class="mono">root@${esc(s.ip)}</code>
           <button type="button" class="btn btn-ghost" data-srv-ssh="${esc("ssh root@" + s.ip)}">${esc(tr("copy"))}</button></p>
-        <p><span class="faint">${esc(tr("srv_pass"))}</span> <code class="mono">${esc(s.root_pw || "")}</code></p>
-      </div>`:"";body=`${ssh}<div class="server-actions" data-server-id="${esc(s.id)}" data-server-os="${esc(s.os)}">
+        <p><span class="faint">${esc(tr("srv_pass"))}</span> <code class="mono">${esc(s.root_pw || "")}</code>
+          <button type="button" class="btn btn-ghost" data-copy-text="${esc(s.root_pw || "")}">${esc(tr("copy"))}</button></p>
+      </div>`:"";const until=s.expires_at?`<p class="faint">${esc(tr("srv_until",{date:when(s.expires_at)}))}</p>`:"";const backupInfo=s.backup?`<p class="faint">${esc(tr("srv_backup_on",{date:when(s.backup_until)}))}</p>`:"";const locs=Object.keys(LOC_FLAG).map((k)=>`<option value="${k}">${k}</option>`).join("");body=`${ssh}${until}${backupInfo}
+      <div class="server-actions" data-server-id="${esc(s.id)}" data-server-os="${esc(s.os)}">
         <button type="button" class="btn btn-ghost" data-srv-action="reboot">${esc(tr("reboot"))}</button>
         <button type="button" class="btn btn-ghost" data-srv-action="${powerKind}">${esc(powerLabel)}</button>
         <button type="button" class="btn btn-ghost" data-srv-action="console">${esc(tr("mgr_console"))}</button>
-        <button type="button" class="btn btn-ghost" data-srv-action="reinstall">${esc(tr("mgr_reinstall"))}</button>
+        <button type="button" class="btn btn-ghost" data-srv-action="reinstall">${esc(tr("srv_reinstall_paid",{money:money(prices.reinstall||1.5)}))}</button>
       </div>
-      <p class="faint server-command-status" aria-live="polite"></p>`;}else if(payErr){body=`<div class="server-lock">
+      <p class="faint server-command-status" aria-live="polite"></p>
+      <details class="srv-services">
+        <summary>${esc(tr("srv_services"))}</summary>
+        <div class="panel-card-actions">
+          <select data-srv-loc aria-label="${esc(tr("srv_loc"))}">${locs}</select>
+          <button type="button" class="btn btn-ghost" data-srv-addon="relocate" data-server-id="${esc(s.id)}">${esc(tr("srv_relocate",{money:money(prices.relocate||2)}))}</button>
+          <button type="button" class="btn btn-ghost" data-srv-addon="backup" data-server-id="${esc(s.id)}">${esc(tr("srv_backup",{money:money(prices.backup||1)}))}</button>
+          <button type="button" class="btn btn-ghost" data-srv-addon="auto_renew" data-server-id="${esc(s.id)}">${esc(s.auto_renew?tr("srv_auto_on"):tr("srv_auto_off"))}</button>
+        </div>
+        <p class="faint server-command-status" aria-live="polite"></p>
+      </details>`;}else if(payErr){body=`<div class="server-lock">
         <p>${esc(tr("mgr_locked_err"))}</p>
         <div class="panel-card-actions">
           ${inv ? `<a class="btn btn-primary"href="${home()}pay/?retry=${esc(inv.id)}">${esc(tr("pay_err_try"))}</a>` : ""}
           <a class="btn btn-ghost" href="${home()}panel/?section=support">${esc(tr("pay_err_support"))}</a>
         </div>
       </div>`;}else if(unpaid){body=`<div class="server-lock">
-        <p>${esc(tr("mgr_locked_pay"))}</p>
+        <p>${esc(tr(paidInv ? "act_need" : "mgr_locked_pay",{money:money(need)}))}</p>
+        <p class="faint">${esc(tr("act_need_p",{money:money(need)}))}</p>
         <div class="panel-card-actions">
-          ${inv ? `<a class="btn btn-primary"href="${home()}pay/?invoice=${esc(inv.id)}">${esc(tr("open_invoice"))}</a>` : ""}
-          <button type="button" class="btn btn-ghost" data-refresh-status data-invoice="${esc((inv && inv.id) || "")}">${esc(tr("refresh_status"))}</button>
+          ${paidInv ? `<button type="button" class="btn btn-primary" data-srv-activate="${esc(s.id)}">${esc(tr("act_btn"))}</button>` : (inv ? `<a class="btn btn-primary" href="${home()}pay/?invoice=${esc(inv.id)}">${esc(tr("open_invoice"))}</a>` : "")}
+          <button type="button" class="btn btn-ghost" data-srv-instant="${esc(s.id)}">${esc(tr("act_instant",{money:money(prices.instant||3)}))}</button>
+          ${inv ? `<button type="button" class="btn btn-ghost" data-refresh-status data-invoice="${esc(inv.id)}">${esc(tr("refresh_status"))}</button>` : ""}
         </div>
-      </div>`;}else if(prov){body=`<div class="server-lock">
-        <p>${esc(tr("mgr_locked_prov"))}</p>
+      </div>`;}else if(prov){const mins=Math.max(1,Math.ceil(Number(s.activate_in||0)/60));body=`<div class="server-lock">
+        <p>${esc(tr("prov_eta",{min:mins}))}</p>
         <button type="button" class="btn btn-ghost" data-refresh-status data-invoice="${esc((inv && inv.id) || "")}">${esc(tr("refresh_status"))}</button>
       </div>`;}else{body=`<div class="server-lock"><p>${esc(tr("mgr_locked_title"))}</p></div>`;}
 return`<article class="server-card${live ? " is-live" : " is-locked"}${unpaid ? " is-unpaid" : ""}">
@@ -184,7 +198,7 @@ return`<article class="server-card${live ? " is-live" : " is-locked"}${unpaid ? 
           <div>
             <b>${esc(s.label || s.plan)}</b>
             <span class="faint"> ${esc(s.loc)} / ${esc(s.os)}</span>
-            ${unpaid ? unpaidPill() : `<span class="status-pill status-${esc(s.status || "")}">${esc(statusLabel(s.status))}</span>`}
+            ${unpaid ? `<span class="status-pill status-pending_payment">${esc(tr("act_pending"))}</span>` : `<span class="status-pill status-${esc(s.status || "")}">${esc(statusLabel(s.status))}</span>`}
           </div>
         </div>
       </div>
@@ -213,21 +227,40 @@ function billingHtml(acc,invoices){const pending=invoices.filter(isPendingInv);c
       <div class="panel-card-actions">${fundBtn()}</div>
       <div class="bill-list">${cards}</div>
     </div></div>`;}
+function withdrawHtml(acc){const min=Number(acc.withdraw_min||50);const bal=Number(acc.balance_usd||0);const pre=Math.max(min,Math.round(bal*100)/100);return`<div class="card" id="wdCard">
+        <h3>${tr("withdraw_h")}</h3>
+        <p class="faint">${esc(tr("withdraw_p",{money:money(min)}))}</p>
+        <div class="panel-form">
+          <label><span>${tr("withdraw_amt")}</span> <input id="wdAmt" type="number" min="${min}" step="0.01" value="${pre}" inputmode="decimal"></label>
+          <label><span>${tr("withdraw_addr")}</span> <input id="wdAddr" maxlength="160" placeholder="T..."></label>
+          <button type="button" class="btn btn-ghost" id="wdGo">${tr("withdraw_btn")}</button>
+          <p class="faint auth-err" id="wdMsg" hidden></p>
+        </div>
+      </div>`;}
+function recoverHtml(acc){const price=Number((acc.prices||{}).recover||5);return`<div class="card">
+        <h3>${tr("srv_recover",{money:money(price)})}</h3>
+        <p class="faint">${esc(tr("recover_p",{money:money(price)}))}</p>
+        <div class="panel-card-actions"><button type="button" class="btn btn-ghost" id="recGo">${esc(tr("srv_recover",{money:money(price)}))}</button></div>
+        <p class="faint" id="recMsg" hidden></p>
+      </div>`;}
 function balanceHtml(acc,invoices){const hist=(invoices||[]).filter((i)=>i.kind==="fund"||i.kind==="support");const rows=hist.map((i)=>{const hash=i.txid?`<code class="mono">${esc(i.txid)}</code>`:"";return`<article class="bill-card">
             <div class="bill-card-top"><b class="mono">${esc(i.code || "—")}</b><span class="status-pill">${esc(statusLabel(i.status))}</span></div>
             <p class="faint">${esc(i.coin)} · <span class="num">${money(i.usd)}</span> · ${when(i.created)}</p>
             ${hash ? `<p class="faint">${esc(tr("tx_hash"))}:${hash}</p>` : ""}
           </article>`;}).join("")||`<p class="faint">${tr("no_invoices")}</p>`;return`<div class="panel-stack">
       ${fundPickHtml(acc)}
+      ${withdrawHtml(acc)}
+      ${recoverHtml(acc)}
       <div class="card">
         <h3>${tr("fund_hist")}</h3>
         <div class="bill-list">${rows}</div>
       </div>
     </div>`;}
-function ticketForm(){return`<form id="tixForm" class="panel-form">
+function ticketForm(acc){const need=Number(acc.activation_min||20);const bal=Number(acc.balance_usd||0);const ok=bal+1e-9>=need;return`<form id="tixForm" class="panel-form">
         <label><span>${tr("subject")}</span> <input name="subject" required maxlength="120"></label>
         <label><span>${tr("message")}</span> <textarea name="body" required rows="6" maxlength="4000"></textarea></label>
-        <button class="btn btn-primary" type="submit">${tr("send")}</button>
+        ${ok ? "" : `<p class="faint">${esc(tr("tix_need20",{money:money(need)}))} <a href="./?section=balance" data-panel-section="balance">${esc(tr("add_funds"))}</a></p>`}
+        <button class="btn btn-primary" type="submit"${ok ? "" : " disabled"}>${tr("send")}</button>
       </form>`;}
 function sentTickets(tickets){return(tickets||[]).filter((t)=>{const s=t.status||"open";return s!=="draft"&&s!=="closed";});}
 function ticketsList(tickets){const open=sentTickets(tickets);const list=open.map((t)=>`<article class="tix-row"><h3>${esc(t.subject)}</h3><p>${esc(t.body)}</p><p class="faint">${when(t.created)} · ${esc(statusLabel(t.status || "open"))}</p></article>`).join("")||`<p class="faint">${tr("no_tickets")}</p>`;return`<div class="card"><h3>${tr("active_tickets")}</h3><div class="tix-list">${list}</div></div>`;}
@@ -237,7 +270,7 @@ function supportHtml(acc,tickets,invoices){const fundInv=invoices.find((i)=>(i.k
           <h2>${tr("contact")}</h2>
           ${hintQ(hintBody(["contact_p"]))}
         </div>
-        ${ticketForm()}
+        ${ticketForm(acc)}
       </div>`;return`<div class="panel-stack">${wait}${main}${ticketsList(tickets)}</div>`;}
 function commandKey(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return[...bytes].map((n)=>n.toString(16).padStart(2,"0")).join("");}
 function commandStatus(host,text,isError){const el=host&&host.querySelector(".server-command-status");if(!el)return;el.textContent=text;el.classList.toggle("auth-err",!!isError);}
@@ -257,5 +290,27 @@ await new Promise((resolve)=>setTimeout(resolve,2000));}
 commandStatus(host,tr("cmd_timeout"),true);if(popup)popup.close();}
 async function runServerCommand(btn){const host=btn.closest(".server-card");const actions=btn.closest("[data-server-id]");const serverId=Number(actions&&actions.dataset.serverId);const kind=btn.dataset.srvAction||"";const osName=(actions&&actions.dataset.serverOs)||"";if(!serverId||!kind||btn.disabled)return;if(kind==="reinstall"&&!(await confirmReinstall(serverId,osName)))return;const popup=kind==="console"?window.open("about:blank","_blank"):null;if(popup)popup.opener=null;host.querySelectorAll("[data-srv-action]").forEach((b)=>{b.disabled=true;});commandStatus(host,tr("cmd_sending"),false);try{const params=kind==="reinstall"?{os:osName,confirm:String(serverId)}:{};const data=await window.NV.api("/server-command",{method:"POST",body:JSON.stringify({server_id:serverId,kind,params,idempotency_key:commandKey(),}),});await pollCommand(data.command.public_id,host,popup);}catch(e){commandStatus(host,e.message,true);host.querySelectorAll("[data-srv-action]").forEach((b)=>{b.disabled=false;});if(popup)popup.close();}}
 function bindPanel(section,invoices){document.getElementById("signout")?.addEventListener("click",async()=>{if(window.NV.signOut)await window.NV.signOut();goHome();});document.getElementById("tokCopy")?.addEventListener("click",async(ev)=>{const btn=ev.currentTarget;try{await navigator.clipboard.writeText(btn.getAttribute("data-copy")||"");btn.textContent=tr("copied");}catch{btn.textContent=btn.getAttribute("data-copy")||"";}
-window.setTimeout(()=>{btn.textContent=tr("copy");},2500);});document.querySelectorAll("[data-srv-ssh]").forEach((btn)=>{btn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(btn.getAttribute("data-srv-ssh")||"");btn.textContent=tr("copied");}catch{}window.setTimeout(()=>{btn.textContent=tr("copy");},2500);});});document.getElementById("paySupport")?.addEventListener("click",startSupportPay);document.getElementById("goFund")?.addEventListener("click",()=>{document.getElementById("fundPick")?.scrollIntoView({behavior:REDUCE?"auto":"smooth",block:"start"});});document.querySelectorAll("[data-fund]").forEach((btn)=>{btn.addEventListener("click",()=>startFundPay(syncFundPick(),currentSection==="support"?"support":"fund"));});document.querySelectorAll("[data-fund-usd]").forEach((btn)=>{btn.addEventListener("click",()=>{const inp=document.getElementById("fundCustom");if(inp)inp.value=btn.getAttribute("data-fund-usd");syncFundPick();});});document.getElementById("fundCustom")?.addEventListener("input",previewFund);document.getElementById("tixForm")?.addEventListener("submit",async(ev)=>{ev.preventDefault();const fd=new FormData(ev.target);try{await window.NV.api("/tickets",{method:"POST",body:JSON.stringify({subject:String(fd.get("subject")||""),body:String(fd.get("body")||""),}),});if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection("support",{animate:false});}catch(e){showInline(ev.target,e.message);}});document.querySelectorAll("[data-refresh-status]").forEach((btn)=>{btn.addEventListener("click",async()=>{const inv=btn.getAttribute("data-invoice")||btn.closest("[data-invoice]")?.getAttribute("data-invoice")||(invoices.find(isWaitingInv)||{}).id;await spinRefresh(btn,inv);await loadPanelData();await switchSection(currentSection,{animate:false});});});document.querySelectorAll("[data-srv-action]").forEach((btn)=>{btn.addEventListener("click",()=>runServerCommand(btn));});document.querySelectorAll("[data-panel-section]").forEach((a)=>{if(a.closest(".panel-nav"))return;a.addEventListener("click",(ev)=>{ev.preventDefault();ev.stopPropagation();switchSection(a.getAttribute("data-panel-section")||"home");});});}
+window.setTimeout(()=>{btn.textContent=tr("copy");},2500);});document.querySelectorAll("[data-srv-ssh]").forEach((btn)=>{btn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(btn.getAttribute("data-srv-ssh")||"");btn.textContent=tr("copied");}catch{}window.setTimeout(()=>{btn.textContent=tr("copy");},2500);});});document.getElementById("paySupport")?.addEventListener("click",startSupportPay);document.getElementById("goFund")?.addEventListener("click",()=>{document.getElementById("fundPick")?.scrollIntoView({behavior:REDUCE?"auto":"smooth",block:"start"});});document.querySelectorAll("[data-fund]").forEach((btn)=>{btn.addEventListener("click",()=>startFundPay(syncFundPick(),currentSection==="support"?"support":"fund"));});document.querySelectorAll("[data-fund-usd]").forEach((btn)=>{btn.addEventListener("click",()=>{const inp=document.getElementById("fundCustom");if(inp)inp.value=btn.getAttribute("data-fund-usd");syncFundPick();});});document.getElementById("fundCustom")?.addEventListener("input",previewFund);document.getElementById("tixForm")?.addEventListener("submit",async(ev)=>{ev.preventDefault();const fd=new FormData(ev.target);try{await window.NV.api("/tickets",{method:"POST",body:JSON.stringify({subject:String(fd.get("subject")||""),body:String(fd.get("body")||""),}),});if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection("support",{animate:false});}catch(e){showInline(ev.target,e.message);}});document.querySelectorAll("[data-refresh-status]").forEach((btn)=>{btn.addEventListener("click",async()=>{const inv=btn.getAttribute("data-invoice")||btn.closest("[data-invoice]")?.getAttribute("data-invoice")||(invoices.find(isWaitingInv)||{}).id;await spinRefresh(btn,inv);await loadPanelData();await switchSection(currentSection,{animate:false});});});document.querySelectorAll("[data-srv-action]").forEach((btn)=>{btn.addEventListener("click",()=>runServerCommand(btn));});document.querySelectorAll("[data-panel-section]").forEach((a)=>{if(a.closest(".panel-nav"))return;a.addEventListener("click",(ev)=>{ev.preventDefault();ev.stopPropagation();switchSection(a.getAttribute("data-panel-section")||"home");});});bindExtras();}
+
+let autoTimer=null;
+function scheduleAuto(servers){if(autoTimer){clearTimeout(autoTimer);autoTimer=null;}
+const waiting=(servers||[]).some((x)=>x.status==="pending_payment"||x.status==="provisioning");
+if(!waiting)return;
+autoTimer=setTimeout(async()=>{autoTimer=null;if(switching)return;
+try{if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();if(!switching)await switchSection(currentSection,{animate:false});}catch{}},15000);}
+function bindExtras(){
+document.querySelectorAll("[data-copy-text]").forEach((btn)=>{btn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(btn.getAttribute("data-copy-text")||"");btn.textContent=tr("copied");}catch{}window.setTimeout(()=>{btn.textContent=tr("copy");},2500);});});
+document.querySelectorAll("[data-srv-activate]").forEach((btn)=>{btn.addEventListener("click",async()=>{if(btn.disabled)return;btn.disabled=true;
+try{await window.NV.api("/server/activate",{method:"POST",body:JSON.stringify({server_id:Number(btn.getAttribute("data-srv-activate"))})});if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection(currentSection,{animate:false});}catch(e){showInline(btn,e.message);btn.disabled=false;}});});
+document.querySelectorAll("[data-srv-instant]").forEach((btn)=>{btn.addEventListener("click",async()=>{if(btn.disabled)return;btn.disabled=true;
+try{const data=await window.NV.api("/server/instant",{method:"POST",body:JSON.stringify({server_id:Number(btn.getAttribute("data-srv-instant")),coin:"USDT-TRC20"})});location.href=home()+"pay/?invoice="+encodeURIComponent(data.invoice_id);}catch(e){showInline(btn,e.message);btn.disabled=false;}});});
+document.querySelectorAll("[data-srv-addon]").forEach((btn)=>{btn.addEventListener("click",async()=>{if(btn.disabled||btn.dataset.busy)return;btn.dataset.busy="1";btn.disabled=true;
+const addon=btn.getAttribute("data-srv-addon");const host=btn.closest(".server-card");const payload={addon:addon,server_id:Number(btn.getAttribute("data-server-id"))};
+if(addon==="relocate"){const sel=host&&host.querySelector("[data-srv-loc]");payload.loc=sel?sel.value:"";}
+try{await window.NV.api("/server/addon",{method:"POST",body:JSON.stringify(payload)});delete btn.dataset.busy;if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection(currentSection,{animate:false});}catch(e){commandStatus(host,e.message,true);showInline(btn,e.message);delete btn.dataset.busy;btn.disabled=false;}});});
+document.getElementById("wdGo")?.addEventListener("click",async(ev)=>{const btn=ev.currentTarget;const msg=document.getElementById("wdMsg");const amount=Number((document.getElementById("wdAmt")||{}).value||0);const address=String((document.getElementById("wdAddr")||{}).value||"").trim();if(!address){if(msg){msg.hidden=false;msg.textContent=tr("withdraw_addr");}return;}
+btn.disabled=true;try{await window.NV.api("/withdraw",{method:"POST",body:JSON.stringify({amount:amount,address:address})});if(msg){msg.hidden=false;msg.classList.remove("auth-err");msg.textContent=tr("withdraw_ok");}if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection("balance",{animate:false});}catch(e){if(msg){msg.hidden=false;msg.classList.add("auth-err");msg.textContent=e.message;}btn.disabled=false;}});
+document.getElementById("recGo")?.addEventListener("click",async(ev)=>{const btn=ev.currentTarget;const msg=document.getElementById("recMsg");btn.disabled=true;
+try{const data=await window.NV.api("/server/addon",{method:"POST",body:JSON.stringify({addon:"recover"})});if(data.account_token)window.NV.saveAccountToken(data.account_token);if(msg){msg.hidden=false;msg.textContent=tr("token_new",{token:data.account_token||""});}if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();}catch(e){if(msg){msg.hidden=false;msg.textContent=e.message;}btn.disabled=false;}});
+}
 window.addEventListener("nv:auth",()=>startPanel());document.addEventListener("DOMContentLoaded",startPanel);})();
