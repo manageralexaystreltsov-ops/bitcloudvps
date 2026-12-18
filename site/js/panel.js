@@ -1,0 +1,265 @@
+(function(){function tr(k,vars){return window.NV&&window.NV.tr?window.NV.tr(k,vars):k;}
+function home(){return(window.NV&&window.NV.HOME)||"../";}
+function goHome(path){if(window.NV&&window.NV.go)window.NV.go(home()+(path||""));else location.href=home()+(path||"");}
+function esc(s){return String(s||"").replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function hintQ(bodyHtml,titleKey){const title=titleKey?`<strong class="hint-title">${esc(tr(titleKey))}</strong>`:"";return`<span class="hint" tabindex="0" role="note" aria-label="${esc(tr(titleKey || "hint_q_label"))}"><span class="hint-dot" aria-hidden="true">?</span><span class="hint-body">${title}${bodyHtml}</span></span>`;}
+function hintBody(keys){return keys.map((k)=>`<p>${esc(tr(k))}</p>`).join("");}
+function bindHints(){if(bindHints.bound)return;bindHints.bound=true;let floater=null;let current=null;const ensure=()=>{if(!floater){floater=document.createElement("div");floater.className="hint-pop";floater.setAttribute("role","tooltip");document.body.appendChild(floater);}
+return floater;};const place=(host)=>{const body=host.querySelector(".hint-body");if(!body)return;const f=ensure();f.innerHTML=body.innerHTML;current=host;f.classList.add("is-on");const r=host.getBoundingClientRect();const w=f.offsetWidth;const h=f.offsetHeight;let x=Math.round(r.left+r.width/2-w/2);x=Math.max(8,Math.min(x,window.innerWidth-w-8));let y=Math.round(r.bottom+8);if(y+h>window.innerHeight-8)y=Math.round(r.top-h-8);f.style.left=x+"px";f.style.top=Math.max(8,y)+"px";};const hide=()=>{current=null;if(floater)floater.classList.remove("is-on");};document.addEventListener("pointerover",(ev)=>{const host=ev.target instanceof Element?ev.target.closest(".hint"):null;if(host)place(host);else hide();});document.addEventListener("focusin",(ev)=>{const host=ev.target instanceof Element?ev.target.closest(".hint"):null;if(host)place(host);else hide();});document.addEventListener("click",(ev)=>{const host=ev.target instanceof Element?ev.target.closest(".hint"):null;if(host&&host!==current)place(host);else hide();});document.addEventListener("keydown",(ev)=>{if(ev.key==="Escape")hide();});window.addEventListener("scroll",hide,{passive:true,capture:true});window.addEventListener("resize",hide);}
+function when(ts){const n=Number(ts);if(!n)return"";const d=new Date(n*1000);return d.toISOString().slice(0,16).replace("T"," ");}
+function money(n){const x=Math.round(Number(n||0)*100)/100;if(!Number.isFinite(x))return"$0";const whole=Math.round(x);if(Math.abs(x-whole)<1e-9)return"$"+whole;return("$"+x.toFixed(2)).replace(/\.00$/,"").replace(/(\.\d)0$/,"$1");}
+const LOC_FLAG={iceland:"is",netherlands:"nl",romania:"ro",switzerland:"ch",brazil:"br",usa:"us",dallas:"us",mexico:"mx",germany:"de",latvia:"lv","hong-kong":"hk",shanghai:"cn",tokyo:"jp",};const REFRESH_COOLDOWN_MS=5000;let lastPanelRefreshAt=0;const REDUCE=window.matchMedia("(prefers-reduced-motion: reduce)").matches;const SWITCH_MS=REDUCE?0:280;let panelData=null;let currentSection="home";let switching=false;function showInline(anchor,message){const host=(anchor&&anchor.closest(".card, .server-card, form"))||document.getElementById("panelApp");if(!host)return;let el=host.querySelector(".panel-inline-error");if(!el){el=document.createElement("p");el.className="auth-err panel-inline-error";host.appendChild(el);}
+el.textContent=String(message||"");el.hidden=false;}
+function sectionFromSearch(){return new URLSearchParams(location.search).get("section")||"home";}
+function sectionFromHref(href){try{return new URL(href,location.href).searchParams.get("section")||"home";}catch{return"home";}}
+function sectionUrl(section){return section==="home"?"./":`./?section=${encodeURIComponent(section)}`;}
+function statusLabel(s){if(s==="pending_payment")return tr("unpaid");if(s==="pending")return tr("unpaid");if(s==="processing")return tr("wait_process");if(s==="provisioning")return tr("provisioning");if(s==="active"||s==="paid")return tr("active");if(s==="cancelled"||s==="payment_error"||s==="failed")return tr("cancelled");if(s==="open")return tr("tix_open");return s||"";}
+function isPendingInv(i){return i&&(i.status==="pending"||i.status==="processing");}
+function isReceivedInv(i){return!!(i&&i.txid);}
+function isWaitingInv(i){return isPendingInv(i)||isReceivedInv(i);}
+function waitPayP(kind){if(kind==="fund")return tr("wait_pay_p_fund");if(kind==="support")return tr("wait_pay_p_tix");return tr("wait_pay_p");}
+function waitProcessP(kind){if(kind==="fund")return tr("wait_process_p_fund");if(kind==="support")return tr("wait_process_p_tix");return tr("wait_process_p");}
+function waitCard(opts){const id=opts.invoiceId?` data-invoice="${esc(opts.invoiceId)}"`:"";const extra=opts.extra||"";const txid=opts.txid||"";const kind=opts.kind||"";const received=!!opts.received||!!txid;const title=txid?tr("wait_conf_title"):received?tr("wait_process"):tr("pending");const body=txid?tr("wait_conf_p"):received?waitProcessP(kind):waitPayP(kind);const hash=txid?`<p class="faint">${esc(tr("tx_hash"))}: <code class="mono">${esc(txid)}</code></p>`:"";return`<div class="panel-wait card"${id}>
+      <div class="panel-wait-title hint-row">${esc(title)}${hintQ(`<p>${esc(body)}</p>`)}</div>
+      ${hash}
+      <div class="panel-wait-actions">
+        <button type="button" class="btn btn-primary" data-refresh-status>${esc(tr("refresh_status"))}</button>
+        ${extra}
+      </div>
+    </div>`;}
+function waitFromInv(inv,extra,received){return waitCard({invoiceId:inv&&inv.id,txid:(inv&&inv.txid)||"",kind:(inv&&inv.kind)||"",received:!!received||!!(inv&&inv.txid),extra:extra||"",});}
+function unpaidPill(){return`<span class="status-pill status-pending_payment">${esc(tr("unpaid"))}</span>`;}
+async function spinRefresh(btn,invoiceId){if(!btn||btn.classList.contains("is-busy"))return null;const now=Date.now();if(now-lastPanelRefreshAt<REFRESH_COOLDOWN_MS){showInline(btn,tr("refresh_wait",{s:Math.ceil((REFRESH_COOLDOWN_MS-(now-lastPanelRefreshAt))/1000)}));return null;}
+const label=btn.innerHTML;btn.classList.add("is-busy");btn.innerHTML=`<span class="spin" aria-hidden="true"></span>${esc(tr("refreshing"))}`;let data=null;try{if(invoiceId){data=await window.NV.api("/pay/status",{method:"POST",body:JSON.stringify({invoice_id:Number(invoiceId)}),});lastPanelRefreshAt=Date.now();}
+if(window.NV.refreshMe)await window.NV.refreshMe();}catch(e){showInline(btn,e.message);}
+btn.classList.remove("is-busy");btn.innerHTML=label;return data;}
+function startFundPay(usd,kind){const acc=window.NV.account()||{};const due=fundAmt(acc,usd==null?fundDefault(acc):usd);const support=kind==="support";sessionStorage.setItem("nv_order",JSON.stringify({kind:support?"support":"fund",plan:support?"support":"fund",planName:tr(support?"tix_dep":"support_dep"),location:"",city:"—",os:"—",period:0,months:0,termLabel:"—",sub:due,off:0,discount:0,due:due,bonus_usd:support?0:fundBonusUsd(acc,due),}));try{sessionStorage.removeItem("nv_last_invoice");}catch{}
+goHome("pay/");}
+function startSupportPay(){startFundPay(undefined,"support");}
+function fundAmt(acc,raw){const min=Number(acc.fund_min||20);const max=Number(acc.fund_max||5000);let n=Number(raw);if(!Number.isFinite(n))n=min;if(n<min)n=min;if(n>max)n=max;return Math.round(n*100)/100;}
+function fundPresets(acc){return Array.isArray(acc.fund_presets)&&acc.fund_presets.length?acc.fund_presets:[50,100,250,500,1000,2000];}
+function fundBonusUsd(acc,pay){const n=Number(pay)||0;const tiers=Array.isArray(acc.fund_bonus_tiers)?acc.fund_bonus_tiers:[];let rate=0;for(const t of tiers){if(n+1e-9>=Number(t.pay||0))rate=Number(t.rate||0);}
+return Math.round(n*rate*100)/100;}
+function fundCreditUsd(acc,pay){const n=Number(pay)||0;return Math.round((n+fundBonusUsd(acc,n))*100)/100;}
+function fundDefault(acc){const presets=fundPresets(acc);return presets.includes(20)?20:Number(acc.fund_min||20);}
+function fundGoBtn(usd){return`<button type="button" class="btn btn-primary btn-lg fund-go" data-fund id="fundGo">${esc(tr("fund_go", { money: money(usd) }))}</button>`;}
+function fundChipHtml(acc,n,pick){const credit=fundCreditUsd(acc,n);const bonus=fundBonusUsd(acc,n);const get=bonus>0?`<span class="fund-chip-get">${esc(tr("fund_you_get", { money: money(credit) }))}</span>`:"";return`<button type="button" class="fund-chip${n === pick ? " on" : ""}" data-fund-usd="${n}" aria-pressed="${n === pick ? "true" : "false"}"><b>${money(n)}</b>${get}</button>`;}
+function fundPickHtml(acc){const min=Number(acc.fund_min||20);const max=Number(acc.fund_max||5000);const pick=fundDefault(acc);const bal=Number(acc.balance_usd||0);const credit=fundCreditUsd(acc,pick);const bonus=fundBonusUsd(acc,pick);const chips=fundPresets(acc).map((n)=>fundChipHtml(acc,n,pick)).join("");const howList=`<ol class="hint-ol"><li>${esc(tr("fund_how1"))}</li><li>${esc(tr("fund_how2"))}</li><li>${esc(tr("fund_how3"))}</li></ol>`;return`<div class="fund-board fund-board-bit">
+      <div class="fund-hero card">
+        <div class="kicker">${tr("balance")}</div>
+        <div class="hint-row">
+          <h2>${esc(tr("fund_h2"))}</h2>
+          ${hintQ(hintBody(["fund_p", "fund_never"]), "hint_lbl_currency")}
+          ${hintQ(hintBody(["fund_bonus_hint"]), "hint_lbl_bonus")}
+        </div>
+        <p class="fund-now num" id="fundNow">${esc(money(bal))}</p>
+        <dl class="fund-math" id="fundMath">
+          <div><dt>${esc(tr("fund_cur"))}</dt><dd id="fundCur">${esc(money(bal))}</dd></div>
+          <div><dt>${esc(tr("fund_top"))}</dt><dd id="fundTop">+${esc(money(pick))}</dd></div>
+          ${bonus > 0 ? `<div class="fund-math-bonus"><dt>${esc(tr("fund_bonus"))}</dt><dd id="fundBonus">+${esc(money(bonus))}</dd></div>` : `<div class="fund-math-bonus"hidden><dt>${esc(tr("fund_bonus"))}</dt><dd id="fundBonus"></dd></div>`}
+          <div class="fund-math-after"><dt>${esc(tr("fund_after_lbl"))}</dt><dd id="fundAfter">${esc(money(bal + credit))}</dd></div>
+        </dl>
+      </div>
+      <div class="card" id="fundPick">
+        <div class="fund-pick-head">
+          <h3>${esc(tr("fund_pick"))}</h3>
+          ${hintQ(hintBody(["min_max"]), "hint_lbl_limits")}
+        </div>
+        <div class="fund-presets">${chips}</div>
+        <label class="fund-custom"><span>${esc(tr("custom_own"))}</span>
+          <span class="fund-usd"><span class="fund-usd-prefix" aria-hidden="true">$</span><input type="number" id="fundCustom" min="${min}" max="${max}" step="1" value="${pick}" inputmode="numeric"><span class="fund-usd-suffix">USD</span></span>
+        </label>
+        ${fundGoBtn(pick)}
+        <div class="hint-row hint-row-after">
+          ${hintQ(howList, "fund_how_tip_h")}
+        </div>
+      </div>
+    </div>`;}
+function previewFund(){const inp=document.getElementById("fundCustom");const acc=window.NV.account()||{};if(!inp)return fundAmt(acc);const n=fundAmt(acc,inp.value);const bal=Number(acc.balance_usd||0);const bonus=fundBonusUsd(acc,n);const credit=fundCreditUsd(acc,n);document.querySelectorAll("[data-fund-usd]").forEach((b)=>{const on=Number(b.getAttribute("data-fund-usd"))===Number(inp.value);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false");});const go=document.getElementById("fundGo");if(go)go.textContent=tr("fund_go",{money:money(n)});const top=document.getElementById("fundTop");if(top)top.textContent="+"+money(n);const after=document.getElementById("fundAfter");if(after)after.textContent=money(bal+credit);const bonusEl=document.getElementById("fundBonus");const bonusRow=bonusEl&&bonusEl.closest(".fund-math-bonus");if(bonusEl&&bonusRow){if(bonus>0){bonusRow.hidden=false;bonusEl.textContent="+"+money(bonus);}else{bonusRow.hidden=true;}}
+return n;}
+function fundBtn(){return fundGoBtn(fundDefault(window.NV.account()||{}));}
+function syncFundPick(){const inp=document.getElementById("fundCustom");const n=previewFund();if(inp)inp.value=String(Math.round(n));return n;}
+async function startPanel(){if(!window.NV)return;bindHints();if(!window.NV.account())paintNeed();try{if(window.NV.refreshMe)await window.NV.refreshMe();}catch{}
+if(!window.NV.account()){window.NV.openAuth("signin");paintNeed();return;}
+currentSection=sectionFromSearch();await paint();}
+function paintNeed(){const app=document.getElementById("panelApp");if(!app)return;app.innerHTML=`<div class="card"><h2>${tr("panel_need")}</h2>
+      <p>${tr("panel_need_p")}</p>
+      <button class="btn btn-primary" type="button" id="pAuth">${tr("create")}</button></div>`;document.getElementById("pAuth").onclick=()=>window.NV.openAuth("register");}
+async function loadPanelData(){const[s,tix,inv]=await Promise.all([window.NV.api("/servers"),window.NV.api("/tickets"),window.NV.api("/invoices"),]);panelData={servers:s.servers||[],tickets:tix.tickets||[],invoices:inv.invoices||[],};return panelData;}
+function navHtml(section){return`
+      <nav class="panel-nav" aria-label="${esc(tr("panel"))}">
+        <a class="${section === "home" ? "on" : ""}" href="./" data-panel-section="home"><span class="ico ico-home"></span>${tr("overview")}</a>
+        <a class="${section === "servers" ? "on" : ""}" href="./?section=servers" data-panel-section="servers"><span class="ico ico-server"></span>${tr("servers")}</a>
+        <a class="${section === "billing" ? "on" : ""}" href="./?section=billing" data-panel-section="billing"><span class="ico ico-bill"></span>${tr("billing")}</a>
+        <a class="${section === "balance" ? "on" : ""}" href="./?section=balance" data-panel-section="balance"><span class="ico ico-bill"></span>${tr("balance")}</a>
+        <a class="${section === "support" ? "on" : ""}" href="./?section=support" data-panel-section="support"><span class="ico ico-ticket"></span>${tr("support")}</a>
+        <a href="${home()}deploy/"><span class="ico ico-plus"></span>${tr("deploy")}</a>
+      </nav>`;}
+function sectionBody(section,acc,servers,invoices,tickets){if(section==="servers")return serversHtml(servers,invoices);if(section==="billing")return billingHtml(acc,invoices);if(section==="balance")return balanceHtml(acc,invoices);if(section==="support")return supportHtml(acc,tickets,invoices);return homeHtml(acc,servers,invoices,tickets);}
+function setNavActive(section){document.querySelectorAll(".panel-nav [data-panel-section]").forEach((a)=>{a.classList.toggle("on",a.getAttribute("data-panel-section")===section);});}
+async function switchSection(section,opts){const animate=!(opts&&opts.animate===false);if(switching||(section===currentSection&&animate))return;const acc=window.NV.account();if(!acc)return;if(!panelData){currentSection=section;await paint(false);return;}
+const body=document.querySelector(".panel-body");if(!body){currentSection=section;await paint(false);return;}
+switching=true;if(animate&&SWITCH_MS>0){body.classList.remove("is-enter");body.classList.add("is-out");await new Promise((r)=>setTimeout(r,SWITCH_MS));}
+currentSection=section;try{history.replaceState({panelSection:section},"",sectionUrl(section));}catch{}
+setNavActive(section);const{servers,tickets,invoices}=panelData;body.innerHTML=sectionBody(section,acc,servers,invoices,tickets);body.classList.remove("is-out");if(animate&&SWITCH_MS>0){body.classList.add("is-enter");window.setTimeout(()=>body.classList.remove("is-enter"),720);}
+bindPanel(section,invoices);switching=false;}
+function bindPanelNav(){const nav=document.querySelector(".panel-nav");if(!nav||nav.dataset.bound)return;nav.dataset.bound="1";nav.addEventListener("click",(ev)=>{const a=ev.target.closest("a[data-panel-section]");if(!a)return;ev.preventDefault();ev.stopPropagation();const section=a.getAttribute("data-panel-section")||"home";switchSection(section);},true);}
+async function paint(){const acc=window.NV.account();const app=document.getElementById("panelApp");if(!app)return;if(!acc){paintNeed();return;}
+try{await loadPanelData();}catch{app.innerHTML=`<div class="card"><h2>${tr("panel_need")}</h2><p>${tr("auth_ready")}</p></div>`;return;}
+const section=currentSection||sectionFromSearch();currentSection=section;const{servers,tickets,invoices}=panelData;app.innerHTML=navHtml(section)+`<div class="panel-body">${sectionBody(section, acc, servers, invoices, tickets)}</div>`;bindPanel(section,invoices);bindPanelNav();window.addEventListener("popstate",()=>{const next=sectionFromSearch();if(next!==currentSection)switchSection(next);});}
+function accountCardHtml(acc){if(!acc.token_account){return`<p class="panel-email">${esc(acc.email)}</p>`;}
+const tok=(window.NV&&window.NV.storedAccountToken)?window.NV.storedAccountToken():"";return`<p class="panel-email">${esc(tr("anon_account"))}</p>
+      <div class="tok-row">
+        <code class="tok-val mono">${esc(tok || tr("tok_missing"))}</code>
+        ${tok ? `<button class="btn btn-ghost"type="button"id="tokCopy"data-copy="${esc(tok)}">${esc(tr("copy"))}</button>` : ""}
+        ${hintQ(hintBody(["tok_row_hint"]))}
+      </div>`;}
+function homeHtml(acc,servers,invoices,tickets){const pending=invoices.filter(isPendingInv);const receivedInv=invoices.filter(isReceivedInv);const prov=servers.some((s)=>s.status==="provisioning");const bal=money(acc.balance_usd);const list=servers.slice(0,5).map((s)=>serverLi(s,invoices)).join("")||`<p class="faint">${tr("noservers")}</p>`;const bannerInv=receivedInv[0]||pending[0];const waitBlock=receivedInv.length||prov?waitFromInv(bannerInv,bannerInv?`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(bannerInv.id)}">${esc(tr("open_invoice"))}</a>
+                    <a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`:`<a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`,true):pending.length?waitFromInv(pending[0],`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(pending[0].id)}">${esc(tr("open_invoice"))}</a>
+                    <a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`):"";return`<div class="panel-stack">
+      ${waitBlock}
+      <div class="grid-2 panel-stats">
+        <div class="card">
+          <div class="kicker">${tr("account")}</div>
+          ${accountCardHtml(acc)}
+          <ul class="panel-stats-list">
+            <li><span>${tr("balance")}</span><b class="num">${esc(bal)}</b></li>
+            <li><span>${tr("servers")}</span><b class="num">${servers.length}</b></li>
+            <li><span>${tr("support")}</span><b class="num">${sentTickets(tickets).length}</b></li>
+          </ul>
+          <div class="panel-card-actions">
+            <button class="btn btn-ghost" type="button" id="signout">${tr("signout")}</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="kicker">${tr("billing")}</div>
+          <p>${pending.length ? tr("unpaid") + ": " + pending.length : receivedInv.length || prov ? tr("wait_process") : tr("no_pending")}</p>
+          <div class="panel-card-actions">
+            <a class="btn btn-ghost" href="./?section=balance" data-panel-section="balance">${tr("add_funds")}</a>
+            <a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${tr("billing")}</a>
+            <a class="btn btn-primary" href="${home()}deploy/">${tr("launch")}</a>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="panel-card-head">
+          <h3>${tr("servers")}</h3>
+          <a class="btn btn-ghost" href="./?section=servers" data-panel-section="servers">${tr("servers")}</a>
+        </div>
+        <div class="server-list">${list}</div>
+      </div>
+    </div>`;}
+function invForServer(s,invoices){return(invoices||[]).find((i)=>String(i.order_id)===String(s.order_id));}
+function isLive(s){return s&&s.status==="active";}
+function serverLi(s,invoices){const live=isLive(s);const unpaid=s.status==="pending_payment";const prov=s.status==="provisioning";const payErr=s.status==="cancelled"||s.status==="payment_error"||s.status==="failed";const fl=LOC_FLAG[s.loc]||"is";const inv=invForServer(s,invoices);let body="";if(live){const powerKind=s.power_state==="off"?"power_on":"power_off";const powerLabel=s.power_state==="off"?tr("mgr_power_on"):tr("mgr_power_off");body=`<div class="server-actions" data-server-id="${esc(s.id)}" data-server-os="${esc(s.os)}">
+        <button type="button" class="btn btn-ghost" data-srv-action="reboot">${esc(tr("reboot"))}</button>
+        <button type="button" class="btn btn-ghost" data-srv-action="${powerKind}">${esc(powerLabel)}</button>
+        <button type="button" class="btn btn-ghost" data-srv-action="console">${esc(tr("mgr_console"))}</button>
+        <button type="button" class="btn btn-ghost" data-srv-action="reinstall">${esc(tr("mgr_reinstall"))}</button>
+      </div>
+      <p class="faint server-command-status" aria-live="polite"></p>`;}else if(payErr){body=`<div class="server-lock">
+        <p>${esc(tr("mgr_locked_err"))}</p>
+        <div class="panel-card-actions">
+          ${inv ? `<a class="btn btn-primary"href="${home()}pay/?retry=${esc(inv.id)}">${esc(tr("pay_err_try"))}</a>` : ""}
+          <a class="btn btn-ghost" href="${home()}panel/?section=support">${esc(tr("pay_err_support"))}</a>
+        </div>
+      </div>`;}else if(unpaid){body=`<div class="server-lock">
+        <p>${esc(tr("mgr_locked_pay"))}</p>
+        <div class="panel-card-actions">
+          ${inv ? `<a class="btn btn-primary"href="${home()}pay/?invoice=${esc(inv.id)}">${esc(tr("open_invoice"))}</a>` : ""}
+          <button type="button" class="btn btn-ghost" data-refresh-status data-invoice="${esc((inv && inv.id) || "")}">${esc(tr("refresh_status"))}</button>
+        </div>
+      </div>`;}else if(prov){body=`<div class="server-lock">
+        <p>${esc(tr("mgr_locked_prov"))}</p>
+        <button type="button" class="btn btn-ghost" data-refresh-status data-invoice="${esc((inv && inv.id) || "")}">${esc(tr("refresh_status"))}</button>
+      </div>`;}else{body=`<div class="server-lock"><p>${esc(tr("mgr_locked_title"))}</p></div>`;}
+return`<article class="server-card${live ? " is-live" : " is-locked"}${unpaid ? " is-unpaid" : ""}">
+      <div class="server-card-top">
+        <div class="server-meta">
+          <span class="flag flag-${fl}" aria-hidden="true"></span>
+          <div>
+            <b>${esc(s.label || s.plan)}</b>
+            <span class="faint"> ${esc(s.loc)} / ${esc(s.os)}</span>
+            ${unpaid ? unpaidPill() : `<span class="status-pill status-${esc(s.status || "")}">${esc(statusLabel(s.status))}</span>`}
+          </div>
+        </div>
+      </div>
+      ${body}
+    </article>`;}
+function serversHtml(servers,invoices){const list=servers.map((s)=>serverLi(s,invoices)).join("")||`<p class="faint">${tr("noservers")}</p>`;const pending=invoices.filter(isPendingInv);const receivedInv=invoices.filter(isReceivedInv);const prov=servers.some((s)=>s.status==="provisioning");const bannerInv=receivedInv[0]||pending[0];const banner=receivedInv.length||prov?waitFromInv(bannerInv,`<a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`,true):pending.length?waitFromInv(pending[0],`<a class="btn btn-ghost" href="./?section=billing" data-panel-section="billing">${esc(tr("billing"))}</a>`):"";return`<div class="panel-stack">
+      ${banner}
+      <div class="card">
+        <div class="panel-card-head">
+          <div class="hint-row">
+            <h2>${tr("servers")}</h2>
+            ${hintQ(hintBody(["mgr_help"]), "hint_lbl_manage")}
+          </div>
+          <a class="btn btn-primary" href="${home()}deploy/">${tr("launch")}</a>
+        </div>
+        <div class="server-list">${list}</div>
+      </div>
+    </div>`;}
+function billingHtml(acc,invoices){const pending=invoices.filter(isPendingInv);const receivedInv=invoices.filter(isReceivedInv);const bannerInv=receivedInv[0]||pending[0];const banner=receivedInv.length?waitFromInv(bannerInv,`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(bannerInv.id)}">${esc(tr("open_invoice"))}</a>`,true):pending.length?waitFromInv(pending[0],`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(pending[0].id)}">${esc(tr("open_invoice"))}</a>`):"";const cards=invoices.map((i)=>{const wait=isPendingInv(i);const received=isReceivedInv(i);const err=i.status==="cancelled"||i.status==="payment_error"||i.status==="failed";const st=received?`<span class="status-pill status-provisioning">${esc(tr("wait_process"))}</span>`:wait?unpaidPill():err?`<span class="status-pill status-cancelled">${esc(tr("cancelled"))}</span>`:i.status==="paid"?`<span class="status-pill status-active">${esc(tr("active"))}</span>`:esc(i.status);const open=wait||received?`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(i.id)}">${esc(tr("open_invoice"))}</a>
+               <button type="button" class="btn btn-ghost" data-refresh-status data-invoice="${esc(i.id)}">${esc(tr("refresh_status"))}</button>`:err?`<a class="btn btn-ghost" href="${home()}pay/?retry=${esc(i.id)}">${esc(tr("pay_err_try"))}</a>
+                 <a class="btn btn-ghost" href="${home()}panel/?section=support">${esc(tr("pay_err_support"))}</a>`:i.status==="paid"?`<span class="faint">${esc(tr("active"))}</span>`:"";return`<article class="bill-card">
+        <div class="bill-card-top"><b class="mono">${esc(i.code || "—")}</b>${st}</div>
+        <p class="faint">${esc(i.coin)} · <span class="num">${money(i.usd)}</span> · ${when(i.created)}</p>
+        <div class="bill-acts">${open}</div>
+      </article>`;}).join("")||`<p class="faint">${tr("no_invoices")}</p>`;return`<div class="panel-stack">${banner}<div class="card"><h2>${tr("billing")}</h2>
+      <div class="panel-card-actions">${fundBtn()}</div>
+      <div class="bill-list">${cards}</div>
+    </div></div>`;}
+function balanceHtml(acc,invoices){const hist=(invoices||[]).filter((i)=>i.kind==="fund"||i.kind==="support");const rows=hist.map((i)=>{const hash=i.txid?`<code class="mono">${esc(i.txid)}</code>`:"";return`<article class="bill-card">
+            <div class="bill-card-top"><b class="mono">${esc(i.code || "—")}</b><span class="status-pill">${esc(statusLabel(i.status))}</span></div>
+            <p class="faint">${esc(i.coin)} · <span class="num">${money(i.usd)}</span> · ${when(i.created)}</p>
+            ${hash ? `<p class="faint">${esc(tr("tx_hash"))}:${hash}</p>` : ""}
+          </article>`;}).join("")||`<p class="faint">${tr("no_invoices")}</p>`;return`<div class="panel-stack">
+      ${fundPickHtml(acc)}
+      <div class="card">
+        <h3>${tr("fund_hist")}</h3>
+        <div class="bill-list">${rows}</div>
+      </div>
+    </div>`;}
+function ticketForm(){return`<form id="tixForm" class="panel-form">
+        <label><span>${tr("subject")}</span> <input name="subject" required maxlength="120"></label>
+        <label><span>${tr("message")}</span> <textarea name="body" required rows="6" maxlength="4000"></textarea></label>
+        <button class="btn btn-primary" type="submit">${tr("send")}</button>
+      </form>`;}
+function sentTickets(tickets){return(tickets||[]).filter((t)=>{const s=t.status||"open";return s!=="draft"&&s!=="closed";});}
+function ticketsList(tickets){const open=sentTickets(tickets);const list=open.map((t)=>`<article class="tix-row"><h3>${esc(t.subject)}</h3><p>${esc(t.body)}</p><p class="faint">${when(t.created)} · ${esc(statusLabel(t.status || "open"))}</p></article>`).join("")||`<p class="faint">${tr("no_tickets")}</p>`;return`<div class="card"><h3>${tr("active_tickets")}</h3><div class="tix-list">${list}</div></div>`;}
+function lockCard(fundInv){const cta=fundInv?`<a class="btn btn-primary" href="${home()}pay/?invoice=${esc(fundInv.id)}">${esc(tr("open_invoice"))}</a>`:`<button type="button" class="btn btn-primary" id="goFund">${esc(tr("pay_support"))}</button>`;return`<div class="card support-lock">
+        <div class="support-lock-mark" aria-hidden="true"></div>
+        <div class="hint-row hint-row-center">
+          <h2>${esc(tr("support_lock"))}</h2>
+          ${hintQ(hintBody(["support_lock_p"]))}
+        </div>
+        ${cta}
+      </div>`;}
+function supportHtml(acc,tickets,invoices){const fundInv=invoices.find((i)=>(i.kind==="fund"||i.kind==="support")&&isWaitingInv(i));const wait=fundInv?waitFromInv(fundInv,`<a class="btn btn-ghost" href="${home()}pay/?invoice=${esc(fundInv.id)}">${esc(tr("open_invoice"))}</a>`):"";const drafts=(tickets||[]).filter((t)=>t.status==="draft");const paywall=!acc.ticket_ok&&drafts.length;const main=paywall?`${lockCard(fundInv)}${fundInv ? "" : fundPickHtml(acc)}`:`<div class="card">
+        <div class="kicker">${tr("support")}</div>
+        <div class="hint-row">
+          <h2>${tr("contact")}</h2>
+          ${hintQ(hintBody(["contact_p"]))}
+        </div>
+        ${ticketForm()}
+      </div>`;return`<div class="panel-stack">${wait}${main}${ticketsList(tickets)}</div>`;}
+function commandKey(){if(crypto.randomUUID)return crypto.randomUUID();const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return[...bytes].map((n)=>n.toString(16).padStart(2,"0")).join("");}
+function commandStatus(host,text,isError){const el=host&&host.querySelector(".server-command-status");if(!el)return;el.textContent=text;el.classList.toggle("auth-err",!!isError);}
+function confirmReinstall(serverId,osName){return new Promise((resolve)=>{const dialog=document.createElement("dialog");dialog.className="confirm-dialog";dialog.innerHTML=`<form method="dialog" class="card">
+        <h2>${esc(tr("mgr_reinstall"))}</h2>
+        <p>${esc(tr("cmd_reinstall_confirm", { id: serverId, os: osName }))}</p>
+        <div class="panel-card-actions">
+          <button type="submit" class="btn btn-ghost" value="cancel">${esc(tr("cancel"))}</button>
+          <button type="submit" class="btn btn-primary" value="confirm">${esc(tr("mgr_reinstall"))}</button>
+        </div>
+      </form>`;document.body.appendChild(dialog);dialog.addEventListener("close",()=>{const ok=dialog.returnValue==="confirm";dialog.remove();resolve(ok);},{once:true});dialog.showModal();});}
+async function pollCommand(publicId,host,popup){for(let attempt=0;attempt<60;attempt++){let data;try{data=await window.NV.api("/server-command?id="+encodeURIComponent(publicId));}catch(e){commandStatus(host,e.message,true);if(popup)popup.close();return;}
+const cmd=data.command||{};commandStatus(host,tr("cmd_"+(cmd.status||"queued")),cmd.status==="failed");if(cmd.status==="succeeded"){if(cmd.kind==="console"){const url=cmd.console&&cmd.console.url;if(url&&popup)popup.location.replace(url);else if(popup)popup.close();}else{await loadPanelData();await switchSection(currentSection,{animate:false});}
+return;}
+if(cmd.status==="failed"){if(cmd.error_message)commandStatus(host,cmd.error_message,true);if(popup)popup.close();return;}
+await new Promise((resolve)=>setTimeout(resolve,2000));}
+commandStatus(host,tr("cmd_timeout"),true);if(popup)popup.close();}
+async function runServerCommand(btn){const host=btn.closest(".server-card");const actions=btn.closest("[data-server-id]");const serverId=Number(actions&&actions.dataset.serverId);const kind=btn.dataset.srvAction||"";const osName=(actions&&actions.dataset.serverOs)||"";if(!serverId||!kind||btn.disabled)return;if(kind==="reinstall"&&!(await confirmReinstall(serverId,osName)))return;const popup=kind==="console"?window.open("about:blank","_blank"):null;if(popup)popup.opener=null;host.querySelectorAll("[data-srv-action]").forEach((b)=>{b.disabled=true;});commandStatus(host,tr("cmd_sending"),false);try{const params=kind==="reinstall"?{os:osName,confirm:String(serverId)}:{};const data=await window.NV.api("/server-command",{method:"POST",body:JSON.stringify({server_id:serverId,kind,params,idempotency_key:commandKey(),}),});await pollCommand(data.command.public_id,host,popup);}catch(e){commandStatus(host,e.message,true);host.querySelectorAll("[data-srv-action]").forEach((b)=>{b.disabled=false;});if(popup)popup.close();}}
+function bindPanel(section,invoices){document.getElementById("signout")?.addEventListener("click",async()=>{if(window.NV.signOut)await window.NV.signOut();goHome();});document.getElementById("tokCopy")?.addEventListener("click",async(ev)=>{const btn=ev.currentTarget;try{await navigator.clipboard.writeText(btn.getAttribute("data-copy")||"");btn.textContent=tr("copied");}catch{btn.textContent=btn.getAttribute("data-copy")||"";}
+window.setTimeout(()=>{btn.textContent=tr("copy");},2500);});document.getElementById("paySupport")?.addEventListener("click",startSupportPay);document.getElementById("goFund")?.addEventListener("click",()=>{document.getElementById("fundPick")?.scrollIntoView({behavior:REDUCE?"auto":"smooth",block:"start"});});document.querySelectorAll("[data-fund]").forEach((btn)=>{btn.addEventListener("click",()=>startFundPay(syncFundPick(),currentSection==="support"?"support":"fund"));});document.querySelectorAll("[data-fund-usd]").forEach((btn)=>{btn.addEventListener("click",()=>{const inp=document.getElementById("fundCustom");if(inp)inp.value=btn.getAttribute("data-fund-usd");syncFundPick();});});document.getElementById("fundCustom")?.addEventListener("input",previewFund);document.getElementById("tixForm")?.addEventListener("submit",async(ev)=>{ev.preventDefault();const fd=new FormData(ev.target);try{await window.NV.api("/tickets",{method:"POST",body:JSON.stringify({subject:String(fd.get("subject")||""),body:String(fd.get("body")||""),}),});if(window.NV.refreshMe)await window.NV.refreshMe();await loadPanelData();await switchSection("support",{animate:false});}catch(e){showInline(ev.target,e.message);}});document.querySelectorAll("[data-refresh-status]").forEach((btn)=>{btn.addEventListener("click",async()=>{const inv=btn.getAttribute("data-invoice")||btn.closest("[data-invoice]")?.getAttribute("data-invoice")||(invoices.find(isWaitingInv)||{}).id;await spinRefresh(btn,inv);await loadPanelData();await switchSection(currentSection,{animate:false});});});document.querySelectorAll("[data-srv-action]").forEach((btn)=>{btn.addEventListener("click",()=>runServerCommand(btn));});document.querySelectorAll("[data-panel-section]").forEach((a)=>{if(a.closest(".panel-nav"))return;a.addEventListener("click",(ev)=>{ev.preventDefault();ev.stopPropagation();switchSection(a.getAttribute("data-panel-section")||"home");});});}
+window.addEventListener("nv:auth",()=>startPanel());document.addEventListener("DOMContentLoaded",startPanel);})();

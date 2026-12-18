@@ -1,0 +1,57 @@
+# BitCloudVPS pricing (plain text)
+Updated: 2026-12-16
+All prices USD. 'list' = month-to-month. 'billed annually' = effective monthly rate on a 12-month term (Nano has a flat annual price; other tiers take 20% off).
+Same price in every one of the 21 locations. Full spec sheet: https://bitcloudvps.com/llms-full.txt
+
+## KVM VPS
+nano | Nano | 1 vCPU / 2 GB ECC / 40 GB NVMe | $5.49/mo list | $3/mo billed annually ($36/yr)
+starter | Starter | 2 vCPU / 4 GB DDR4 ECC / 60 GB NVMe | $8.50/mo list | $6.80/mo billed annually ($81.60/yr)
+growth | Plus | 4 vCPU / 8 GB DDR4 ECC / 120 GB NVMe | $13.50/mo list | $10.80/mo billed annually ($129.60/yr)
+business | Business | 6 vCPU / 16 GB DDR5 ECC / 240 GB NVMe | $30.00/mo list | $24/mo billed annually ($288/yr)
+pro | Pro | 8 vCPU / 24 GB DDR5 ECC / 400 GB NVMe | $45.00/mo list | $36/mo billed annually ($432/yr)
+scale | Max | 12 vCPU / 32 GB DDR5 ECC / 640 GB NVMe | $60.00/mo list | $48/mo billed annually ($576/yr)
+
+## Storage VPS
+stor1 | Storage 1 | 2 vCPU / 8 GB DDR4 ECC / 1 TB NVMe | $30.00/mo list | $24/mo billed annually ($288/yr)
+stor2 | Storage 2 | 4 vCPU / 16 GB DDR4 ECC / 2 TB NVMe | $40.00/mo list | $32/mo billed annually ($384/yr)
+stor3 | Storage 3 | 4 vCPU / 16 GB DDR5 ECC / 3 TB NVMe | $50.00/mo list | $40/mo billed annually ($480/yr)
+stor4 | Storage 4 | 6 vCPU / 32 GB DDR5 ECC / 4 TB NVMe | $60.00/mo list | $48/mo billed annually ($576/yr)
+stor5 | Storage 5 | 8 vCPU / 32 GB DDR5 ECC / 5 TB NVMe | $70.00/mo list | $56/mo billed annually ($672/yr)
+
+## Dedicated servers
+shield | Dedicated Start | 8c / 16t / 32 GB DDR4 ECC / 2 x 1 TB NVMe RAID 0/1 | $79.50/mo list | $63.60/mo billed annually ($763.20/yr)
+lite | Dedicated Lite | 8c / 16t / 64 GB DDR4 ECC / 2 x 2 TB NVMe RAID 0/1 | $99.50/mo list | $79.60/mo billed annually ($955.20/yr)
+vault | Dedicated Balance | 16c / 32t / 64 GB DDR4 ECC-R / 2 x 2 TB NVMe RAID 0/1 | $169.50/mo list | $135.60/mo billed annually ($1627.20/yr)
+bastion | Dedicated Performance | 32c / 64t / 128 GB DDR4 ECC-R / 2 x 4 TB NVMe RAID 0/1 | $199.50/mo list | $159.60/mo billed annually ($1915.20/yr)
+fortress | Dedicated Pro+ | 32c / 64t / 256 GB DDR5 ECC-R / 4 x 4 TB NVMe RAID 0/1/5/10 | $289.50/mo list | $231.60/mo billed annually ($2779.20/yr)
+citadel | Dedicated Ultra | 96c / 192t dual / 512 GB DDR5 ECC-R / 4 x 4 TB NVMe Gen4 | $449.50/mo list | $359.60/mo billed annually ($4315.20/yr)
+
+## Add-ons (per month, recurring)
+vps.premium_support | $14.50/mo
+vps.snapshots | $6.50/mo
+vps.extra_ipv4 | $3.50/mo
+vps.private_vlan | $3.50/mo
+vps.backup_storage | $4.50/mo
+vps.panel_licence | $12/mo
+storage.premium_support | $14.50/mo
+storage.snapshots | $9.50/mo
+storage.extra_ipv4 | $3.50/mo
+storage.private_vlan | $3.50/mo
+storage.backup_storage | $4.50/mo
+dedicated.premium_support | $29/mo
+dedicated.private_vlan | $3.50/mo
+dedicated.panel_licence | $12/mo
+dedicated.remote_hands | $24/mo
+dedicated.extra_ipv4 | $3.50/mo
+
+## Balance top-up
+Min $20, max $5000. Bonus on top-up:
+  from $20: +10% (e.g. $20 credits as $22.00)
+  from $50: +15% (e.g. $50 credits as $57.50)
+  from $100: +20% (e.g. $100 credits as $120.00)
+  from $250: +25% (e.g. $250 credits as $312.50)
+  from $500: +30% (e.g. $500 credits as $650.00)
+  from $1000: +35% (e.g. $1000 credits as $1350.00)
+  from $2000: +40% (e.g. $2000 credits as $2800.00)
+
+Machine-readable index: https://bitcloudvps.com/llms.txt · Human pages: https://bitcloudvps.com/vps/

@@ -1,0 +1,35 @@
+{
+  "specVersion": "1.0",
+  "entries": [
+    {
+      "identifier": "urn:air:bitcloudvps.com:agent:checkout",
+      "@id": "urn:air:bitcloudvps.com:agent:checkout",
+      "displayName": "BitCloudVPS agent checkout & VPS catalog",
+      "type": "application/ai-registry+json",
+      "url": "https://bitcloudvps.com/.well-known/agent.json",
+      "description": "No-KYC KVM VPS, storage and dedicated servers, crypto-only. Autonomous agents: token account, prepaid balance fundable with ANY catalog coin (BTC, XMR, ETH, SOL, USDT on TRC-20/ERC-20/BEP-20/SPL/Polygon/Arbitrum/Optimism, XRP, DOGE, DASH, ADA, GRAM and more) via on-chain invoice, or gasless USDC on Base via x402; deploy in 21 locations. AUP applies.",
+      "representativeQueries": [
+        "deploy a VPS in Amsterdam paid with USDT TRC-20",
+        "open a token account and fund it with Monero",
+        "top up my server balance with Tether on Tron",
+        "cheapest no-KYC VPS with DDoS protection in Asia",
+        "check crypto invoice status for my server order"
+      ],
+      "capabilities": [
+        "VPSDeploymentTool",
+        "CryptoInvoicingTool",
+        "AnyCoinTopupTool"
+      ],
+      "tags": [
+        "vps",
+        "hosting",
+        "no-kyc",
+        "crypto",
+        "usdt",
+        "monero"
+      ],
+      "version": "1.0.0",
+      "updatedAt": "2026-12-16T15:01:13Z"
+    }
+  ]
+}

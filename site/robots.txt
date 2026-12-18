@@ -1,0 +1,199 @@
+# BitCloudVPS robots.txt
+# We WANT search engines and AI answer engines to index us (SEO + GEO).
+# Commercial SEO-recon crawlers are unwelcome: no index value, and they
+# are 403'd at the application layer as well (server.py SEO_RECON_UA).
+
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: SemrushBot
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: DotBot
+Disallow: /
+
+User-agent: BLEXBot
+Disallow: /
+
+User-agent: SerpstatBot
+Disallow: /
+
+User-agent: DataForSeoBot
+Disallow: /
+
+User-agent: SERankingBot
+Disallow: /
+
+User-agent: SERankingBacklinksBot
+Disallow: /
+
+User-agent: Reflectionbot
+Disallow: /
+
+User-agent: AwarioBot
+Disallow: /
+
+User-agent: AwarioSmartBot
+Disallow: /
+
+User-agent: AwarioRssBot
+Disallow: /
+
+User-agent: SeobilityBot
+Disallow: /
+
+User-agent: getdomaindata
+Disallow: /
+
+User-agent: SaaSBrowserBot
+Disallow: /
+
+User-agent: *
+Allow: /
+Allow: /deploy/
+Allow: /deploy/?*
+Allow: /pay/
+Allow: /pay/?*
+Allow: /panel/
+Allow: /panel/?*
+Disallow: /api/
+Disallow: /stats
+Allow: /*?v=
+Disallow: /*?
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+# Priority crawl targets (search + AI agents): /, /vps/, /storage/, /dedicated/,
+# /pricing.txt (full tariff sheet), /deploy/ (order flow). Agent purchase surface:
+# /.well-known/agent.json + /openapi.json — see llms.txt, section «For AI agents».
+Allow: /deploy/
+Allow: /pricing.txt
+
+# Explicitly welcome AI / answer-engine crawlers (Generative Engine Optimization)
+
+User-agent: Googlebot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Googlebot-Image
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Google-Extended
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Bingbot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: OAI-SearchBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: ChatGPT-User
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: GPTBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: PerplexityBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: ClaudeBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Claude-Web
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: anthropic-ai
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Claude-SearchBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Applebot-Extended
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Amazonbot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: CCBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: meta-externalagent
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Meta-ExternalFetcher
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Perplexity-User
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: MistralAI-User
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: YouBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: GoogleOther
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Google-CloudVertexBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: cohere-ai
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: DuckAssistBot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: kagi-fetcher
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Diffbot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: AI2Bot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Timpibot
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+User-agent: Bytespider
+Allow: /
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+
+Sitemap: https://bitcloudvps.com/sitemap.xml
+
+# LLM index: https://bitcloudvps.com/llms.txt
+# Plain-text twin of any page: append .md to its URL (e.g. https://bitcloudvps.com/usdt-vps.md)
+# Agent descriptor: https://bitcloudvps.com/.well-known/agent.json
+# MCP tools: https://bitcloudvps.com/mcp (JSON-RPC, see https://bitcloudvps.com/skills.md)
+# Machine API spec: https://bitcloudvps.com/openapi.json · Team: https://bitcloudvps.com/humans.txt
+# Agentmap: https://bitcloudvps.com/.well-known/ard.json

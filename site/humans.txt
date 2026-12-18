@@ -1,0 +1,19 @@
+# humans.txt — the team behind BitCloudVPS
+
+/* Team */
+Team: BitCloudVPS operators & engineers (pseudonymous by design — this is a
+no-KYC service; our users do not send us passports, we do not publish names)
+Contact: web https://bitcloudvps.com/support/ (panel tickets)
+Security: mailto:security@bitcloudvps.com
+Legal entity: Harborline Node Ltd., a Nevis Business Corporation registered in Saint Kitts and Nevis
+
+/* Site */
+Site: https://bitcloudvps.com
+Stack: pure Python 3 stdlib server + static site generator, SQLite,
+on-chain crypto payment watchers (public RPCs, no third-party processors).
+Languages: en (source), ru, uk, zh, es fully translated; fr, de partial.
+
+/* Principles */
+No KYC, crypto-only billing, honest limits, published policies:
+AUP /aup/ · Privacy /privacy/ · SLA /sla/ · Warrant canary /warrant-canary/
+Agents & AI: /llms.txt · /skills.md · /.well-known/agent.json · /mcp
