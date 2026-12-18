@@ -30,8 +30,8 @@ AUTO_PAY = os.environ.get("AUTO_PAY", str(CFG.get("auto_pay", True))).lower() no
     "0", "false", "no", "off")
 DEMO_TOKEN = "ac4d0ad3060d04b614b5bf5687aacb84"
 DEMO_PASSWORD = "demo-password-123"
-FUND_MIN, FUND_MAX = 20.0, 5000.0
-FUND_PRESETS = [50, 100, 250, 500, 1000, 2000]
+FUND_MIN, FUND_MAX = 1.0, 5000.0
+FUND_PRESETS = [10, 20, 50, 100, 250, 500]
 FUND_BONUS = [{"pay": 100, "rate": 0.03}, {"pay": 500, "rate": 0.05}, {"pay": 1000, "rate": 0.08}]
 
 # Catalog mirrors the nv-checkout block of /pay/ on the live site.
@@ -128,8 +128,8 @@ def hash_pw(password, salt):
 def account_json(row):
     bal = (row["balance_cents"] or 0) / 100.0
     return {"email": row["email"] or "", "balance_usd": bal,
-            "support_ok": bal >= FUND_MIN, "support_deposit": FUND_MIN,
-            "ticket_ok": bal >= FUND_MIN, "fund_min": FUND_MIN, "fund_max": FUND_MAX,
+            "support_ok": True, "support_deposit": 0,
+            "ticket_ok": True, "fund_min": FUND_MIN, "fund_max": FUND_MAX,
             "fund_presets": FUND_PRESETS, "fund_bonus_tiers": FUND_BONUS,
             "token_account": bool(row["token"]), "wallet": row["wallet"] or ""}
 
@@ -153,11 +153,16 @@ def invoice_json(row):
             "order_due": usd}
 
 
+def server_root_pw(sid):
+    return "Bcv" + hashlib.sha256(("bitcloud-root:%s" % sid).encode()).hexdigest()[:12]
+
+
 def server_json(row):
     return {"id": row["id"], "order_id": row["order_id"], "plan": row["plan"],
             "label": row["label"] or row["plan"], "loc": row["loc"], "os": row["os"],
             "status": row["status"], "power_state": row["power_state"] or "on",
-            "ip": row["ip"] or "", "created": row["created"]}
+            "ip": row["ip"] or "", "ssh_user": "root", "ssh_port": 22,
+            "root_pw": server_root_pw(row["id"]), "created": row["created"]}
 
 
 def ticket_json(row):
@@ -181,7 +186,8 @@ def advance(conn):
                 conn.execute("UPDATE accounts SET balance_cents=balance_cents+? WHERE id=?",
                              (cents, inv["account_id"]))
             elif inv["order_id"]:
-                conn.execute("UPDATE servers SET status='provisioning' WHERE order_id=?", (inv["id"],))
+                conn.execute("UPDATE servers SET status='active', power_state='on' WHERE order_id=?",
+                             (inv["id"],))
     for srv in conn.execute("SELECT s.id, i.paid_at FROM servers s JOIN invoices i ON i.order_id=s.id "
                             "WHERE s.status='provisioning'").fetchall():
         if srv["paid_at"] and now - srv["paid_at"] >= 15:

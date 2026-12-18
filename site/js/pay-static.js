@@ -44,14 +44,15 @@
       const word = d === 1 && h !== 11 ? "подтверждение" : (d >= 2 && d <= 4 && (h < 12 || h > 14) ? "подтверждения" : "подтверждений");
       return n + " " + word;
     },
-    regTitle: "Регламент оплаты",
-    p1: "Оплата засчитывается по фактическому поступлению на адрес выше. Сумма должна совпадать с указанной; при недоплате заказ не активируется до доплаты. Курс фиксируется в момент перевода, поэтому отправляйте сумму, показанную на этой странице.",
-    p2: "Срок зачисления: USDT в сети TRC-20, BEP-20 или ERC-20 — обычно 1–3 минуты после первого подтверждения, Bitcoin — от 10 до 60 минут. Доступ выдаётся вручную после проверки транзакции.",
-    p3: "Если транзакция не видна через час, пришлите txid в поддержку. Возврат — на тот же адрес, с которого пришла оплата, за вычетом сетевой комиссии.",
+    regTitle: "Как проходит оплата",
+    p1: "Цена на витрине окончательная. Никаких минимальных депозитов и порогов: платите ровно стоимость тарифа, держать деньги на балансе не нужно.",
+    p2: "Переведите точную сумму на адрес выбранной сети. USDT в TRC-20, BEP-20 или ERC-20 зачисляется за 1–3 минуты, Bitcoin — за 10–60 минут.",
+    p3: "После подтверждения сервер выдаётся сразу: IP, логин root и пароль появляются в кабинете. Если доступа нет через час — напишите в поддержку, тикет принимается при любом балансе.",
+    p4: "Неоплаченный счёт просто истекает и ничего не списывает. Ошиблись суммой — доплатите разницу; ошиблись сетью — пришлите txid в поддержку.",
     email: "Почта для документов:",
-    note: "Страница не создаёт счёт и не проверяет блокчейн: оплата подтверждается вручную по txid.",
+    note: "Оплата идёт напрямую на кошелёк. Страница не создаёт счёт: подтверждение — по хешу транзакции.",
     heroTitle: "Оплата",
-    heroLead: "Переведите точную сумму на кошелёк и пришлите txid. Доступ выдаётся после проверки транзакции.",
+    heroLead: "Переведите точную сумму на кошелёк. Сервер выдаётся сразу после подтверждения сети.",
     step1: "Конфигурация"
   } : {
     order: "Order",
@@ -79,14 +80,15 @@
     supportPage: "support page",
     s4: (c) => "We check " + c + " and hand over access.",
     conf: (n) => n + " confirmations",
-    regTitle: "Payment terms",
-    p1: "A payment counts by what actually arrives at the address above. The amount must match; an underpayment keeps the order inactive until the balance is covered. The rate is fixed at the moment of transfer, so send the amount shown on this page.",
-    p2: "Settlement: USDT on TRC-20, BEP-20 or ERC-20 usually within 1–3 minutes of the first confirmation, Bitcoin from 10 to 60 minutes. Access is provisioned manually after the transaction is checked.",
-    p3: "If the transaction is not visible after an hour, send the txid to support. Refunds go to the sending address minus the network fee.",
+    regTitle: "How payment works",
+    p1: "The price on the site is final. No minimum deposits and no thresholds: pay exactly the plan price, there is no balance to top up.",
+    p2: "Send the exact amount to the address of the chosen network. USDT on TRC-20, BEP-20 or ERC-20 arrives in 1–3 minutes, Bitcoin in 10–60 minutes.",
+    p3: "Once confirmed, the server is issued right away: IP, root login and password appear in the panel. If access is missing after an hour, open a ticket — support is free at any balance.",
+    p4: "An unpaid invoice simply expires and charges nothing. Sent the wrong amount — pay the difference; used the wrong network — send the txid to support.",
     email: "Paperwork:",
-    note: "This page creates no invoice and does not query the blockchain: payments are confirmed manually by txid.",
+    note: "Payment goes straight to the wallet. This page creates no invoice: confirmation is by transaction hash.",
     heroTitle: "Payment",
-    heroLead: "Send the exact amount to the wallet and report the txid. Access is provisioned after the transfer is checked.",
+    heroLead: "Send the exact amount to the wallet. The server is issued right after network confirmation.",
     step1: "Configuration"
   };
 
@@ -107,7 +109,7 @@
   }
   function amountFor(coin) {
     if (!order || !order.due) return "";
-    const v = Number(order.due) / rate(coin);
+    const v = isUsdt(coin.id) ? Number(order.due) : Number(order.due) / rate(coin);
     if (coin.id === "BTC") return v.toFixed(8);
     return v.toFixed(2);
   }
@@ -188,6 +190,7 @@
         <p>${esc(t.p1)}</p>
         <p>${esc(t.p2)}</p>
         <p>${esc(t.p3)}</p>
+        <p>${esc(t.p4)}</p>
         ${wallets.email ? `<p>${esc(t.email)} <a href="mailto:${esc(wallets.email)}">${esc(wallets.email)}</a></p>` : ""}
       </div>
       <p class="sp-note">${esc(t.note)}</p>`;
