@@ -114,7 +114,8 @@ function showSshGuard(){track("ssh_guard");const ov=overlayShell(`
         <button type="button" class="btn btn-primary" id="guardDl">${esc(tr("ssh_guard_dl"))}</button>
         <button type="button" class="btn btn-ghost" id="guardOk">${esc(tr("ssh_guard_ok"))}</button>
       </div>`);document.addEventListener("keydown",gateEsc);$("#guardDl",ov)?.addEventListener("click",()=>{const dl=$("#sshDl");if(dl)dl.click();});$("#guardOk",ov)?.addEventListener("click",()=>{state.ssh_ack=true;closeGate();goPay();});}
-async function registerQuick(){try{if(!window.NV)throw new Error(tr("auth_ready"));closeGate();await window.NV.registerAccount("","",{mode:"token"});const acc=window.NV.account();const tok=acc&&acc.token_account?acc.account_token:"";track("quick_signup");if(tok)showAccessKey(tok);else goPay();}catch(err){showErr(err.message);}}
+let apiOk=null;async function apiReady(){if(apiOk!==null)return apiOk;try{const r=await fetch(((window.NV&&window.NV.ROOT)||"./")+"api/me",{cache:"no-store",headers:{Accept:"application/json"}});apiOk=r.ok;}catch(e){apiOk=false;}return apiOk;}
+async function registerQuick(){try{if(!window.NV)throw new Error(tr("auth_ready"));closeGate();if(!(await apiReady())){track("static_checkout");goPay();return;}await window.NV.registerAccount("","",{mode:"token"});const acc=window.NV.account();const tok=acc&&acc.token_account?acc.account_token:"";track("quick_signup");if(tok)showAccessKey(tok);else goPay();}catch(err){showErr(err.message);}}
 function authBlock(){const acc=window.NV&&window.NV.account();if(acc){const who=acc.token_account?tr("anon_signed"):tr("signed",{email:acc.email});return`<p class="faint sum-signed">${esc(who)}</p>
         <button type="button" class="btn btn-primary btn-lg" id="goPay">${tr("go_pay")}</button>`;}
 return`<button type="button" class="btn btn-primary btn-lg" id="quickAcc">${tr("go_quick")}</button>
