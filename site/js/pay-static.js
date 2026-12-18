@@ -33,12 +33,20 @@
     warn: (n, net) => "Отправляйте только " + n + " в сети " + net + ". Другая сеть или другая монета — деньги потеряны.",
     s1: (link) => 'Выберите конфигурацию на странице <a href="' + link + '">Запустить сервер</a>.',
     s2: "Переведите <b>точную сумму</b> на адрес выше. Комиссию сети платит отправитель.",
-    s3: (tg) => "После отправки пришлите в Telegram" + tg + ": хеш транзакции (txid), сумму, тариф и локацию.",
+    s3: (c) => "После отправки пришлите " + c + ": хеш транзакции (txid), сумму, тариф и локацию.",
+    viaTg: "в Telegram ",
+    viaMail: "на почту ",
+    viaSupport: "через ",
+    supportPage: "страницу поддержки",
     s4: (c) => "Мы проверяем " + c + " и выдаём доступ.",
-    conf: (n) => n + " подтверждений",
+    conf: (n) => {
+      const d = n % 10, h = n % 100;
+      const word = d === 1 && h !== 11 ? "подтверждение" : (d >= 2 && d <= 4 && (h < 12 || h > 14) ? "подтверждения" : "подтверждений");
+      return n + " " + word;
+    },
     regTitle: "Регламент оплаты",
     p1: "Оплата засчитывается по фактическому поступлению на адрес выше. Сумма должна совпадать с указанной; при недоплате заказ не активируется до доплаты. Курс фиксируется в момент перевода, поэтому отправляйте сумму, показанную на этой странице.",
-    p2: "Срок зачисления: USDT (TRC-20) — обычно 1–3 минуты после первого подтверждения, Bitcoin — от 10 до 60 минут. Доступ выдаётся вручную после проверки транзакции.",
+    p2: "Срок зачисления: USDT в сети TRC-20, BEP-20 или ERC-20 — обычно 1–3 минуты после первого подтверждения, Bitcoin — от 10 до 60 минут. Доступ выдаётся вручную после проверки транзакции.",
     p3: "Если транзакция не видна через час, пришлите txid в поддержку. Возврат — на тот же адрес, с которого пришла оплата, за вычетом сетевой комиссии.",
     email: "Почта для документов:",
     note: "Страница не создаёт счёт и не проверяет блокчейн: оплата подтверждается вручную по txid.",
@@ -64,12 +72,16 @@
     warn: (n, net) => "Send only " + n + " on " + net + ". Another network or another coin means lost funds.",
     s1: (link) => 'Pick a configuration on the <a href="' + link + '">Launch server</a> page.',
     s2: "Send the <b>exact amount</b> to the address above. The network fee is paid by the sender.",
-    s3: (tg) => "After sending, message us on Telegram" + tg + ": the transaction hash (txid), the amount, the plan and the location.",
+    s3: (c) => "After sending, send us " + c + ": the transaction hash (txid), the amount, the plan and the location.",
+    viaTg: "on Telegram ",
+    viaMail: "by email to ",
+    viaSupport: "via the ",
+    supportPage: "support page",
     s4: (c) => "We check " + c + " and hand over access.",
     conf: (n) => n + " confirmations",
     regTitle: "Payment terms",
     p1: "A payment counts by what actually arrives at the address above. The amount must match; an underpayment keeps the order inactive until the balance is covered. The rate is fixed at the moment of transfer, so send the amount shown on this page.",
-    p2: "Settlement: USDT (TRC-20) usually within 1–3 minutes of the first confirmation, Bitcoin from 10 to 60 minutes. Access is provisioned manually after the transaction is checked.",
+    p2: "Settlement: USDT on TRC-20, BEP-20 or ERC-20 usually within 1–3 minutes of the first confirmation, Bitcoin from 10 to 60 minutes. Access is provisioned manually after the transaction is checked.",
     p3: "If the transaction is not visible after an hour, send the txid to support. Refunds go to the sending address minus the network fee.",
     email: "Paperwork:",
     note: "This page creates no invoice and does not query the blockchain: payments are confirmed manually by txid.",
@@ -82,14 +94,16 @@
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const usd = (n) => "$" + Number(n || 0).toFixed(2);
 
-  const coinRates = { "USDT-TRC20": 1, "BTC": 97000 };
+  const isUsdt = (id) => String(id).indexOf("USDT") === 0;
+  const coinRates = {};
+  wallets.coins.forEach((c) => { coinRates[c.id] = isUsdt(c.id) ? 1 : 97000; });
   (cfg && cfg.coins || []).forEach((c) => { if (coinRates[c.id] == null) coinRates[c.id] = c.usd; });
 
   function rate(coin) {
     return Number(coinRates[coin.id]) || 1;
   }
   function ticker(coin) {
-    return coin.id === "USDT-TRC20" ? "USDT" : coin.id;
+    return isUsdt(coin.id) ? "USDT" : coin.id;
   }
   function amountFor(coin) {
     if (!order || !order.due) return "";
@@ -97,18 +111,17 @@
     if (coin.id === "BTC") return v.toFixed(8);
     return v.toFixed(2);
   }
-  function uriFor(coin, amount) {
-    if (!coin.address || coin.address.indexOf("ВСТАВЬТЕ") >= 0) return "";
-    if (!amount) return coin.uri + coin.address;
-    return coin.uri + coin.address + "?amount=" + amount;
+  function uriFor(coin) {
+    if (!coin.address) return "";
+    return coin.address;
   }
   function tgLink() {
     const s = String(wallets.telegram || "").trim();
-    if (!s || s.indexOf("ВСТАВЬТЕ") >= 0) return "";
+    if (!s) return "";
     return "https://t.me/" + s.replace(/^@/, "");
   }
 
-  let current = wallets.coins[0] || { id: "USDT-TRC20", name: "USDT (TRC-20)", network: "Tron · TRC-20", address: "", uri: "tron:" };
+  let current = wallets.coins[0] || { id: "USDT-TRC20", name: "USDT (TRC-20)", network: "Tron · TRC-20", address: "" };
   let ratesLoaded = false;
   let ratesPending = false;
 
@@ -138,13 +151,17 @@
 
   function mainHtml() {
     const amt = amountFor(current);
-    const uri = uriFor(current, amt);
+    const uri = uriFor(current);
     const qr = uri && window.NV_QR
       ? `<div class="sp-qr">${window.NV_QR.svg(uri)}</div>`
       : `<div class="sp-qr sp-qr-empty">${esc(t.qrEmpty)}</div>`;
     const address = current.address || "";
     const tgUrl = tgLink();
-    const tg = tgUrl ? ` <a href="${tgUrl}" target="_blank" rel="noopener">${esc(wallets.telegram)}</a>` : "";
+    const contact = tgUrl
+      ? t.viaTg + `<a href="${tgUrl}" target="_blank" rel="noopener">${esc(wallets.telegram)}</a>`
+      : wallets.email
+        ? t.viaMail + `<a href="mailto:${esc(wallets.email)}">${esc(wallets.email)}</a>`
+        : t.viaSupport + `<a href="/support/">${esc(t.supportPage)}</a>`;
     const need = Number((wallets.confirm || {})[current.id] || 0);
     return `
       <h2 class="sp-h2">${esc(t.pay)}</h2>
@@ -163,7 +180,7 @@
       <ol class="sp-steps">
         <li>${t.s1(base + "/deploy/")}</li>
         <li>${t.s2}</li>
-        <li>${t.s3(tg)}</li>
+        <li>${t.s3(contact)}</li>
         <li>${esc(t.s4(need ? t.conf(need) : (ru ? "подтверждения сети" : "the network confirmations")))}</li>
       </ol>
       <div class="sp-reg">
@@ -197,16 +214,24 @@
 
     if (order && order.due && !ratesLoaded && !ratesPending) {
       ratesPending = true;
+      const done = (btc, usdt) => {
+        if (btc) coinRates.BTC = btc;
+        if (usdt) wallets.coins.forEach((c) => { if (isUsdt(c.id)) coinRates[c.id] = usdt; });
+        ratesPending = false;
+        ratesLoaded = true;
+        paint();
+      };
       fetch("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,tether&vs_currencies=usd", { cache: "no-store" })
         .then((r) => r.json())
         .then((d) => {
-          if (d && d.bitcoin && d.bitcoin.usd) coinRates.BTC = d.bitcoin.usd;
-          if (d && d.tether && d.tether.usd) coinRates["USDT-TRC20"] = d.tether.usd;
-          ratesPending = false;
-          ratesLoaded = true;
-          paint();
+          const btc = d && d.bitcoin && d.bitcoin.usd;
+          if (!btc) throw new Error("no rate");
+          done(btc, d && d.tether && d.tether.usd);
         })
-        .catch(() => { ratesPending = false; });
+        .catch(() => fetch("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT", { cache: "no-store" })
+          .then((r) => r.json())
+          .then((d) => { const p = Number(d && d.price); done(p > 0 ? p : 0, 0); })
+          .catch(() => { ratesPending = false; }));
     }
   }
 
