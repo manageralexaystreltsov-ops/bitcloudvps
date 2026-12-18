@@ -17,8 +17,9 @@ CSS_URL = re.compile(r"""url\(\s*(['"]?)([^'")]+)\1\s*\)""", re.I)
 CSS_IMPORT = re.compile(r"""@import\s+(?:url\()?['"]([^'"]+)['"]""", re.I)
 SCRIPT = re.compile(r"<script\b.*?</script\s*>", re.I | re.S)
 BAD_CHARS = re.compile(r'["<>\\()\s,]')
-# Links the live site itself leaves dead: /<lang>/solutions/monero-node/ answers 404 on bitcloudvps.com.
-KNOWN_DEAD = {f"/{lang}/solutions/monero-node/" for lang in ("de", "es", "fr", "ru", "uk", "zh")}
+# Links the live site itself leaves dead. Empty since the localized monero-node
+# pages were generated; keep the hook for future mirror gaps.
+KNOWN_DEAD = set()
 
 
 def page_url(fs_rel):
